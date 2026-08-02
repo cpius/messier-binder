@@ -13,19 +13,20 @@ export default async function Home() {
   const cells = await getBinder(user?.id ?? null);
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
+    // min-h-0 lets the grid child shrink instead of overflowing the column.
+    <main className="mx-auto flex w-full max-w-[1800px] min-h-0 flex-1 flex-col px-2 pb-2 sm:px-4 sm:pb-4">
       <BinderHeader
         title={user ? "Your binder" : "Messier Binder"}
         subtitle={
           user
             ? "Click any object to see details or add an image."
-            : "All 110 objects in Charles Messier’s catalogue. Click any cell for details."
+            : "All 110 objects in Charles Messier’s catalogue."
         }
         cells={cells}
       />
 
       {!isDbConfigured && (
-        <div className="mb-6 rounded-lg border border-border bg-surface px-4 py-3 text-sm text-muted">
+        <div className="mb-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-muted">
           <strong className="font-medium text-foreground">
             Database not connected.
           </strong>{" "}
@@ -34,12 +35,12 @@ export default async function Home() {
       )}
 
       {!user && isDbConfigured && (
-        <div className="mb-6 rounded-lg border border-border bg-surface px-4 py-3 text-sm text-muted">
+        <p className="mb-2 text-sm text-muted">
           <Link href="/signin" className="text-accent hover:underline">
             Sign in
           </Link>{" "}
           to start your own binder and upload images.
-        </div>
+        </p>
       )}
 
       <BinderGrid cells={cells} canEdit={Boolean(user)} />

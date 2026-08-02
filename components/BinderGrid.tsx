@@ -1,10 +1,40 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BinderCell } from "@/lib/queries";
 import { publicUrl } from "@/lib/images";
 import ObjectModal from "./ObjectModal";
 import ObjectPlaceholder from "./ObjectPlaceholder";
+
+/**
+ * Below this the catalogue number is unreadable and just adds noise, so it is
+ * dropped. The button keeps its aria-label either way.
+ */
+const LABEL_MIN_PX = 46;
+
+interface Layout {
+  cols: number;
+  size: number;
+}
+
+/**
+ * Pick the column count that makes the cells as large as possible while the
+ * whole grid still fits the box.
+ *
+ * Every count from 1 to n is tried rather than only the divisors of 110: an
+ * exact rectangle is tidier but often much smaller. On a 16:9 desktop, the
+ * best exact factor is 11x10, while 15x8 - with a part-filled last row -
+ * yields noticeably bigger cells.
+ */
+function bestLayout(width: number, height: number, n: number): Layout {
+  let best: Layout = { cols: 1, size: 0 };
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const size = Math.min(width / cols, height / rows);
+    if (size > best.size) best = { cols, size };
+  }
+  return best;
+}
 
 export default function BinderGrid({
   cells,
@@ -15,62 +45,125 @@ export default function BinderGrid({
   canEdit?: boolean;
 }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  // Rendered at zero until measured, so nothing flashes at the wrong size.
+  const [layout, setLayout] = useState<Layout>({ cols: 11, size: 0 });
+
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const { width, height } = el.getBoundingClientRect();
+      if (width < 1 || height < 1) return;
+      const next = bestLayout(width, height, cells.length);
+      setLayout((prev) =>
+        prev.cols === next.cols && Math.abs(prev.size - next.size) < 0.5
+          ? prev
+          : next,
+      );
+    };
+    // Called directly rather than deferred through requestAnimationFrame:
+    // rAF is paused in background tabs, which would leave the layout stale
+    // exactly when a resize happens off-screen. bestLayout is a 110-step
+    // loop, so running it per event costs nothing worth optimising.
+    const schedule = measure;
+
+    measure();
+
+    // Window events are the primary signal, not ResizeObserver. RO does not
+    // fire in every environment (it delivered nothing at all under browser
+    // automation here), and relying on it alone leaves the grid stale and
+    // silently clipping objects.
+    window.addEventListener("resize", schedule);
+    window.addEventListener("orientationchange", schedule);
+    // Mobile browsers resize the visual viewport when their chrome collapses
+    // without always firing a window resize.
+    window.visualViewport?.addEventListener("resize", schedule);
+
+    // Kept as a supplement: it catches layout shifts that change the box
+    // without changing the window, such as the sign-in banner disappearing.
+    const ro =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    ro?.observe(el);
+
+    return () => {
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("orientationchange", schedule);
+      window.visualViewport?.removeEventListener("resize", schedule);
+      ro?.disconnect();
+    };
+  }, [cells.length]);
+
   const open = openIndex !== null ? cells[openIndex] : null;
+  const { cols, size } = layout;
+  const showLabels = size >= LABEL_MIN_PX;
 
   return (
     <>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2 sm:gap-3">
-        {cells.map((cell, i) => {
-          const img = cell.selected;
-          return (
-            <button
-              key={cell.object.id}
-              onClick={() => setOpenIndex(i)}
-              aria-label={`${cell.object.slug}${
-                cell.object.name ? ` — ${cell.object.name}` : ""
-              }${img ? "" : " — no image yet"}`}
-              className={`group relative aspect-square overflow-hidden rounded-lg border transition focus:ring-2 focus:ring-accent focus:outline-none ${
-                img
-                  ? "border-border hover:border-border-bright"
-                  : "starfield border-border/60 bg-surface/40 hover:border-border-bright"
-              }`}
-            >
-              {img ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={publicUrl(img.thumbKey ?? img.storageKey)}
-                  alt=""
-                  loading="lazy"
-                  className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]"
-                />
-              ) : (
-                <ObjectPlaceholder
-                  type={cell.object.type}
-                  seed={cell.object.id}
-                  className="h-full w-full p-2 text-muted-dim/70 transition duration-300 group-hover:text-muted"
-                />
-              )}
-
-              {/* Number sits bottom-left: always legible on empty cells, and
-                  over a scrim once there's an image behind it. */}
-              <span
-                className={`absolute bottom-1 left-1.5 font-mono text-[11px] ${
-                  img
-                    ? "rounded bg-black/60 px-1 text-foreground/90"
-                    : "text-muted-dim"
-                }`}
+      <div ref={boxRef} className="min-h-0 w-full flex-1 overflow-hidden">
+        <div
+          className="grid h-full content-center justify-center"
+          style={{
+            gridTemplateColumns: `repeat(${cols}, ${size}px)`,
+            visibility: size > 0 ? "visible" : "hidden",
+          }}
+        >
+          {cells.map((cell, i) => {
+            const img = cell.selected;
+            return (
+              <button
+                key={cell.object.id}
+                onClick={() => setOpenIndex(i)}
+                style={{ width: size, height: size }}
+                aria-label={`${cell.object.slug}${
+                  cell.object.name ? ` — ${cell.object.name}` : ""
+                }${img ? "" : " — no image yet"}`}
+                // Flush: no gap, no radius, no border. The hover ring is drawn
+                // inset and raised so it does not shift neighbouring cells.
+                className={`group relative overflow-hidden transition focus:z-20 focus:outline-none ${
+                  img ? "" : "starfield bg-surface/30"
+                } hover:z-10`}
               >
-                {cell.object.slug}
-              </span>
+                {img ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={publicUrl(img.thumbKey ?? img.storageKey)}
+                    alt=""
+                    loading="lazy"
+                    className="h-full w-full object-cover transition duration-300 group-hover:brightness-125"
+                  />
+                ) : (
+                  <ObjectPlaceholder
+                    type={cell.object.type}
+                    seed={cell.object.id}
+                    className="h-full w-full p-[12%] text-muted-dim/60 transition duration-300 group-hover:text-muted"
+                  />
+                )}
 
-              {cell.imageCount > 1 && (
-                <span className="absolute top-1 right-1 rounded bg-black/60 px-1 font-mono text-[10px] text-foreground/80">
-                  {cell.imageCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
+                <span className="pointer-events-none absolute inset-0 ring-1 ring-white/0 transition group-hover:ring-accent/70 group-focus:ring-accent" />
+
+                {showLabels && (
+                  <span
+                    className={`absolute bottom-0.5 left-1 font-mono text-[10px] ${
+                      img
+                        ? "rounded bg-black/60 px-1 text-foreground/90"
+                        : "text-muted-dim"
+                    }`}
+                  >
+                    {cell.object.slug}
+                  </span>
+                )}
+
+                {cell.imageCount > 1 && (
+                  <span className="absolute top-0.5 right-0.5 rounded bg-black/60 px-1 font-mono text-[9px] text-foreground/80">
+                    {cell.imageCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {open && openIndex !== null && (
