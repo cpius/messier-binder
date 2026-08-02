@@ -3,11 +3,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { MessierObject } from "@/lib/messier";
+import type { UploadDefaults } from "@/lib/uploadDefaults";
 
 interface Props {
   object: MessierObject;
   /** True when the object already has images, so selecting is a real choice. */
   hasExisting: boolean;
+  /** Setup carried over from previous uploads. */
+  defaults: UploadDefaults;
   onClose: () => void;
 }
 
@@ -19,13 +22,18 @@ function Field({
   placeholder,
   type = "text",
   step,
+  defaultValue,
+  suggestions,
 }: {
   label: string;
   name: string;
   placeholder?: string;
   type?: string;
   step?: string;
+  defaultValue?: string;
+  suggestions?: string[];
 }) {
+  const listId = suggestions?.length ? `sug-${name}` : undefined;
   return (
     <label className="block">
       <span className="mb-1 block text-xs text-muted">{label}</span>
@@ -34,19 +42,47 @@ function Field({
         type={type}
         step={step}
         placeholder={placeholder}
+        defaultValue={defaultValue}
+        list={listId}
+        // Autocomplete is off so the browser's own history does not compete
+        // with the pick-list of values actually used in this binder.
+        autoComplete="off"
         className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-dim focus:border-accent focus:outline-none"
       />
+      {listId && (
+        <datalist id={listId}>
+          {suggestions!.map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+      )}
     </label>
   );
 }
 
-export default function UploadDialog({ object, hasExisting, onClose }: Props) {
+export default function UploadDialog({
+  object,
+  hasExisting,
+  defaults,
+  onClose,
+}: Props) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [stage, setStage] = useState<Stage>("idle");
   const [error, setError] = useState<string | null>(null);
+  // Remounts the setup fields so defaultValue re-applies when cleared/restored.
+  const [prefill, setPrefill] = useState(true);
+  const [formKey, setFormKey] = useState(0);
 
   const busy = stage !== "idle";
+  const d = prefill ? defaults.values : {};
+  const s = defaults.suggestions;
+  const hasDefaults = Object.keys(defaults.values).length > 0;
+
+  function togglePrefill() {
+    setPrefill((p) => !p);
+    setFormKey((k) => k + 1);
+  }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -70,7 +106,8 @@ export default function UploadDialog({ object, hasExisting, onClose }: Props) {
         }),
       });
       const presign = await presignRes.json();
-      if (!presignRes.ok) throw new Error(presign.error ?? "Could not start upload");
+      if (!presignRes.ok)
+        throw new Error(presign.error ?? "Could not start upload");
 
       // Straight to R2 - never through the serverless function.
       const put = await fetch(presign.uploadUrl, {
@@ -160,13 +197,71 @@ export default function UploadDialog({ object, hasExisting, onClose }: Props) {
             )}
           </label>
 
-          <div className="grid grid-cols-2 gap-3">
+          {hasDefaults && (
+            <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-raised px-3 py-2">
+              <p className="text-xs text-muted">
+                {prefill ? (
+                  <>
+                    Equipment filled in from your last upload
+                    {defaults.source && (
+                      <span className="text-muted-dim">
+                        {" "}
+                        (M{defaults.source.messierId})
+                      </span>
+                    )}
+                    .
+                  </>
+                ) : (
+                  <>Equipment cleared. Start from blank fields.</>
+                )}
+              </p>
+              <button
+                type="button"
+                onClick={togglePrefill}
+                className="shrink-0 rounded border border-border px-2 py-1 text-xs text-muted transition hover:border-border-bright hover:text-foreground"
+              >
+                {prefill ? "Clear" : "Restore"}
+              </button>
+            </div>
+          )}
+
+          <div key={formKey} className="grid grid-cols-2 gap-3">
             <Field label="Date taken" name="capturedAt" type="date" />
-            <Field label="Location" name="location" placeholder="Møn, DK" />
-            <Field label="Telescope" name="telescope" placeholder="SW 200PDS" />
-            <Field label="Camera" name="camera" placeholder="ASI533MC" />
-            <Field label="Mount" name="mount" placeholder="EQ6-R Pro" />
-            <Field label="Filters" name="filters" placeholder="L-eXtreme" />
+            <Field
+              label="Location"
+              name="location"
+              placeholder="Møn, DK"
+              defaultValue={d.location}
+              suggestions={s.location}
+            />
+            <Field
+              label="Telescope"
+              name="telescope"
+              placeholder="SW 200PDS"
+              defaultValue={d.telescope}
+              suggestions={s.telescope}
+            />
+            <Field
+              label="Camera"
+              name="camera"
+              placeholder="ASI533MC"
+              defaultValue={d.camera}
+              suggestions={s.camera}
+            />
+            <Field
+              label="Mount"
+              name="mount"
+              placeholder="EQ6-R Pro"
+              defaultValue={d.mount}
+              suggestions={s.mount}
+            />
+            <Field
+              label="Filters"
+              name="filters"
+              placeholder="L-eXtreme"
+              defaultValue={d.filters}
+              suggestions={s.filters}
+            />
             <Field
               label="Sub length (s)"
               name="subExposureSec"
@@ -193,12 +288,21 @@ export default function UploadDialog({ object, hasExisting, onClose }: Props) {
               type="number"
               step="any"
               placeholder="1000"
+              defaultValue={d.focalLengthMm}
             />
-            <Field label="ISO / gain" name="isoOrGain" placeholder="Gain 100" />
+            <Field
+              label="ISO / gain"
+              name="isoOrGain"
+              placeholder="Gain 100"
+              defaultValue={d.isoOrGain}
+              suggestions={s.isoOrGain}
+            />
             <Field
               label="Processing"
               name="processingSoftware"
               placeholder="Siril, PixInsight"
+              defaultValue={d.processingSoftware}
+              suggestions={s.processingSoftware}
             />
           </div>
 

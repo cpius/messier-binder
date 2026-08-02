@@ -8,11 +8,14 @@ import { OBJECT_TYPE_LABELS, formatDistance } from "@/lib/messier";
 import { publicUrl } from "@/lib/images";
 import UploadDialog from "./UploadDialog";
 import ObjectPlaceholder from "./ObjectPlaceholder";
+import type { UploadDefaults } from "@/lib/uploadDefaults";
 
 interface Props {
   cell: BinderCell;
   /** False when viewing someone else's binder - hides all mutating actions. */
   canEdit?: boolean;
+  /** Setup carried over from previous uploads. */
+  uploadDefaults: UploadDefaults;
   onClose: () => void;
   onPrev?: () => void;
   onNext?: () => void;
@@ -45,6 +48,7 @@ function captureSummary(img: Image): string | null {
 export default function ObjectModal({
   cell,
   canEdit = false,
+  uploadDefaults,
   onClose,
   onPrev,
   onNext,
@@ -298,6 +302,7 @@ export default function ObjectModal({
         <UploadDialog
           object={object}
           hasExisting={all.length > 0}
+          defaults={uploadDefaults}
           onClose={() => setShowUpload(false)}
         />
       )}

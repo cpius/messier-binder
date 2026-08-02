@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { BinderCell } from "@/lib/queries";
 import { publicUrl } from "@/lib/images";
 import ObjectModal from "./ObjectModal";
 import ObjectPlaceholder from "./ObjectPlaceholder";
+import { getUploadDefaults } from "@/lib/uploadDefaults";
 
 /**
  * Below this the catalogue number is unreadable and just adds noise, so it is
@@ -95,6 +96,10 @@ export default function BinderGrid({
     };
   }, [cells.length]);
 
+  // Derived from the binder already in memory, so reusing a previous setup
+  // costs no extra request. useMemo because it walks every image.
+  const uploadDefaults = useMemo(() => getUploadDefaults(cells), [cells]);
+
   const open = openIndex !== null ? cells[openIndex] : null;
   const { cols, size } = layout;
   const showLabels = size >= LABEL_MIN_PX;
@@ -171,6 +176,7 @@ export default function BinderGrid({
           key={open.object.id}
           cell={open}
           canEdit={canEdit}
+          uploadDefaults={uploadDefaults}
           onClose={() => setOpenIndex(null)}
           onPrev={openIndex > 0 ? () => setOpenIndex(openIndex - 1) : undefined}
           onNext={
