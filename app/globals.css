@@ -37,6 +37,29 @@ body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
+/*
+ * Tailwind v4 dropped the preflight rule that gave buttons cursor:pointer, so
+ * they inherit the browser default arrow. Restored globally rather than as a
+ * class on every element, which would be easy to forget on the next one added.
+ */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+a[href],
+summary,
+label:has(input[type="file"]),
+input[type="file"],
+input[type="file"]::file-selector-button,
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled),
+select:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
 /* Faint starfield so empty cells sit on texture rather than flat black. */
 .starfield {
   background-image:

@@ -10,6 +10,7 @@ import UploadDialog from "./UploadDialog";
 import ObjectPlaceholder from "./ObjectPlaceholder";
 import type { UploadDefaults } from "@/lib/uploadDefaults";
 import { getObservingInfo } from "@/lib/observing";
+import { getAge, formatAge, ageBasis } from "@/lib/ages";
 
 interface Props {
   cell: BinderCell;
@@ -64,6 +65,8 @@ export default function ObjectModal({
 
   const active = all.find((i) => i.id === activeId) ?? cell.selected ?? null;
   const observing = getObservingInfo(object);
+  const age = getAge(object);
+  const basis = ageBasis(object.type);
 
   async function selectActive() {
     if (!active || active.isSelected) return;
@@ -238,6 +241,21 @@ export default function ObjectModal({
               <Detail
                 label="Distance"
                 value={formatDistance(object.distanceKly)}
+              />
+              <Detail
+                label="Age"
+                value={
+                  age ? (
+                    <>
+                      {formatAge(age.years)}
+                      {basis && (
+                        <span className="block text-xs text-muted-dim">
+                          {basis}
+                        </span>
+                      )}
+                    </>
+                  ) : null
+                }
               />
               <Detail
                 label="Best seen"
