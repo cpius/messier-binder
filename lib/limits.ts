@@ -23,8 +23,12 @@ export const MAX_PIXELS = 80_000_000;
  *
  * Counts originals only, since that is what `byte_size` records. Thumbnails
  * add roughly 2% on top and are not billed against the quota.
+ *
+ * Sized against R2's 10 GB free tier: at 500 MB each, twenty accounts fill it.
+ * At a typical 5 MB per image that is still around 100 images per person,
+ * comfortably more than the 110 objects in the catalogue.
  */
-export const MAX_STORAGE_PER_USER = 1024 * 1024 * 1024;
+export const MAX_STORAGE_PER_USER = 500 * 1024 * 1024;
 
 /** Stops one object being used as unlimited storage. */
 export const MAX_IMAGES_PER_OBJECT = 20;
