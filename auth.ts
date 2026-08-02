@@ -5,10 +5,21 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { users, accounts, sessions, verificationTokens } from "@/lib/schema";
 
-/** "Mads Dorup" / "mads.dorup@gmail.com" -> "mads-dorup" */
+/**
+ * "mads.dorup@gmail.com" -> "mads-dorup", "Mads D\u00f8rup" -> "mads-dorup"
+ *
+ * The domain is dropped first, otherwise mads@dorup.dk would become
+ * "mads-dorup-dk". Nordic letters are transliterated explicitly because they
+ * do not decompose under NFKD - \u00f8 is its own letter, not o plus a mark, so
+ * the accent-stripping pass would turn "D\u00f8rup" into "d-rup".
+ */
 function slugify(input: string): string {
-  const base = input
+  const localPart = input.includes("@") ? input.split("@")[0] : input;
+  const base = localPart
     .toLowerCase()
+    .replace(/\u00f8/g, "o")
+    .replace(/\u00e6/g, "ae")
+    .replace(/\u00e5/g, "aa")
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "") // strip combining accents
     .replace(/[^a-z0-9]+/g, "-")
