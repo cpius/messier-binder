@@ -6,6 +6,10 @@ import { publicUrl } from "@/lib/images";
 import ObjectModal from "./ObjectModal";
 import ObjectPlaceholder from "./ObjectPlaceholder";
 import { getUploadDefaults } from "@/lib/uploadDefaults";
+import BinderFilters from "./BinderFilters";
+import type { ObjectType } from "@/lib/messier";
+import type { SkyBand } from "@/lib/observing";
+import { getSkyBand } from "@/lib/observing";
 
 /**
  * Below this the catalogue number is unreadable and just adds noise, so it is
@@ -46,9 +50,68 @@ export default function BinderGrid({
   canEdit?: boolean;
 }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const [types, setTypes] = useState<Set<ObjectType>>(new Set());
+  const [bands, setBands] = useState<Set<SkyBand>>(new Set());
   const boxRef = useRef<HTMLDivElement>(null);
   // Rendered at zero until measured, so nothing flashes at the wrong size.
   const [layout, setLayout] = useState<Layout>({ cols: 11, size: 0 });
+
+
+  // Derived from the binder already in memory, so reusing a previous setup
+  // costs no extra request. useMemo because it walks every image.
+  const uploadDefaults = useMemo(() => getUploadDefaults(cells), [cells]);
+
+  // An empty set means "no filter" rather than "match nothing", so the
+  // default state shows everything.
+  const visible = useMemo(
+    () =>
+      cells.filter((c) => {
+        if (types.size > 0 && !types.has(c.object.type)) return false;
+        if (bands.size > 0) {
+          const band = getSkyBand(c.object);
+          if (!band || !bands.has(band)) return false;
+        }
+        return true;
+      }),
+    [cells, types, bands],
+  );
+
+  // Counts come from the full catalogue, not the filtered view, so the
+  // numbers on the chips do not shift as filters are applied.
+  const { typeCounts, bandCounts } = useMemo(() => {
+    const t: Record<string, number> = {};
+    const b: Record<string, number> = {};
+    for (const c of cells) {
+      t[c.object.type] = (t[c.object.type] ?? 0) + 1;
+      const band = getSkyBand(c.object);
+      if (band) b[band] = (b[band] ?? 0) + 1;
+    }
+    return { typeCounts: t, bandCounts: b };
+  }, [cells]);
+
+  // openIndex points into `visible`, so any change to it would leave the open
+  // modal on a different object. Closing is the honest response.
+  function toggleType(t: ObjectType) {
+    setOpenIndex(null);
+    setTypes((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(t)) next.add(t);
+      return next;
+    });
+  }
+  function toggleBand(b: SkyBand) {
+    setOpenIndex(null);
+    setBands((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(b)) next.add(b);
+      return next;
+    });
+  }
+  function clearFilters() {
+    setOpenIndex(null);
+    setTypes(new Set());
+    setBands(new Set());
+  }
 
   useEffect(() => {
     const el = boxRef.current;
@@ -57,7 +120,7 @@ export default function BinderGrid({
     const measure = () => {
       const { width, height } = el.getBoundingClientRect();
       if (width < 1 || height < 1) return;
-      const next = bestLayout(width, height, cells.length);
+      const next = bestLayout(width, height, visible.length);
       setLayout((prev) =>
         prev.cols === next.cols && Math.abs(prev.size - next.size) < 0.5
           ? prev
@@ -94,18 +157,26 @@ export default function BinderGrid({
       window.visualViewport?.removeEventListener("resize", schedule);
       ro?.disconnect();
     };
-  }, [cells.length]);
+  }, [visible.length]);
 
-  // Derived from the binder already in memory, so reusing a previous setup
-  // costs no extra request. useMemo because it walks every image.
-  const uploadDefaults = useMemo(() => getUploadDefaults(cells), [cells]);
-
-  const open = openIndex !== null ? cells[openIndex] : null;
+  const open = openIndex !== null ? visible[openIndex] : null;
   const { cols, size } = layout;
   const showLabels = size >= LABEL_MIN_PX;
 
   return (
     <>
+      <BinderFilters
+        types={types}
+        bands={bands}
+        typeCounts={typeCounts}
+        bandCounts={bandCounts}
+        visible={visible.length}
+        total={cells.length}
+        onToggleType={toggleType}
+        onToggleBand={toggleBand}
+        onClear={clearFilters}
+      />
+
       <div ref={boxRef} className="min-h-0 w-full flex-1 overflow-hidden">
         <div
           className="grid h-full content-center justify-center"
@@ -114,7 +185,7 @@ export default function BinderGrid({
             visibility: size > 0 ? "visible" : "hidden",
           }}
         >
-          {cells.map((cell, i) => {
+          {visible.map((cell, i) => {
             const img = cell.selected;
             return (
               <button
@@ -169,6 +240,14 @@ export default function BinderGrid({
             );
           })}
         </div>
+
+        {visible.length === 0 && (
+          <div className="flex h-full items-center justify-center">
+            <p className="text-sm text-muted">
+              No objects match those filters.
+            </p>
+          </div>
+        )}
       </div>
 
       {open && openIndex !== null && (
@@ -180,7 +259,7 @@ export default function BinderGrid({
           onClose={() => setOpenIndex(null)}
           onPrev={openIndex > 0 ? () => setOpenIndex(openIndex - 1) : undefined}
           onNext={
-            openIndex < cells.length - 1
+            openIndex < visible.length - 1
               ? () => setOpenIndex(openIndex + 1)
               : undefined
           }

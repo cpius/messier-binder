@@ -89,6 +89,19 @@ const BAND_LABEL: Record<SkyBand, string> = {
   south: "Southern sky",
 };
 
+/** North to south, for filter controls. Short labels: chips are tight. */
+export const SKY_BANDS: ReadonlyArray<{ band: SkyBand; label: string }> = [
+  { band: "far-north", label: "Far north" },
+  { band: "north", label: "North" },
+  { band: "equatorial", label: "Equator" },
+  { band: "south", label: "South" },
+];
+
+/** The band alone, without building the full observing summary. */
+export function getSkyBand(object: MessierObject): SkyBand | null {
+  return CONSTELLATIONS[object.constellation]?.band ?? null;
+}
+
 const BAND_NOTE: Record<SkyBand, string> = {
   "far-north":
     "Circumpolar or nearly so from mid-northern latitudes, and never rises from much of the southern hemisphere.",
