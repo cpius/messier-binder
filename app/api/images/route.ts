@@ -5,7 +5,13 @@ import { and, eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { requireDb } from "@/lib/db";
 import { images } from "@/lib/schema";
-import { getObjectBuffer, putObject, deleteObject } from "@/lib/storage";
+import {
+  getObjectBuffer,
+  putObject,
+  deleteObject,
+  headObjectSize,
+} from "@/lib/storage";
+import { MAX_UPLOAD_BYTES, MAX_PIXELS, formatBytes } from "@/lib/limits";
 import { thumbKey as buildThumbKey } from "@/lib/images";
 
 export const runtime = "nodejs";
@@ -97,14 +103,35 @@ export async function POST(req: Request) {
   let byteSize: number | null = null;
 
   try {
+    // Check the size before pulling the object in. The presigned URL binds
+    // Content-Length so this should already hold, but reading first and
+    // asking questions afterwards would mean a huge object is in memory
+    // before anything can reject it.
+    const stored = await headObjectSize(input.storageKey);
+    if (stored !== null && stored > MAX_UPLOAD_BYTES) {
+      throw new Error(
+        `Image is ${formatBytes(stored)}, over the ${formatBytes(MAX_UPLOAD_BYTES)} limit.`,
+      );
+    }
+
     const original = await getObjectBuffer(input.storageKey);
     byteSize = original.byteLength;
+    if (byteSize > MAX_UPLOAD_BYTES) {
+      throw new Error(
+        `Image is ${formatBytes(byteSize)}, over the ${formatBytes(MAX_UPLOAD_BYTES)} limit.`,
+      );
+    }
 
-    const meta = await sharp(original).metadata();
+    // limitInputPixels guards the decode itself: a few hundred KB of PNG can
+    // expand to gigapixels and exhaust the function's memory. File size alone
+    // does not bound that.
+    const opts = { limitInputPixels: MAX_PIXELS } as const;
+
+    const meta = await sharp(original, opts).metadata();
     width = meta.width ?? null;
     height = meta.height ?? null;
 
-    const thumbBuf = await sharp(original)
+    const thumbBuf = await sharp(original, opts)
       .rotate() // honour EXIF orientation before resizing
       .resize(THUMB_PX, THUMB_PX, { fit: "cover", position: "centre" })
       .webp({ quality: 82 })

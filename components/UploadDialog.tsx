@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { MessierObject } from "@/lib/messier";
 import type { UploadDefaults } from "@/lib/uploadDefaults";
+import { MAX_UPLOAD_BYTES, formatBytes } from "@/lib/limits";
 
 interface Props {
   object: MessierObject;
@@ -91,6 +92,14 @@ export default function UploadDialog({
       setError("Choose an image first.");
       return;
     }
+    // The server enforces this too - and binds it into the upload signature -
+    // but failing here saves a pointless round trip.
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setError(
+        `That image is ${formatBytes(file.size)}. The limit is ${formatBytes(MAX_UPLOAD_BYTES)}.`,
+      );
+      return;
+    }
 
     const form = new FormData(e.currentTarget);
 
@@ -103,6 +112,7 @@ export default function UploadDialog({
         body: JSON.stringify({
           messierId: object.id,
           contentType: file.type,
+          byteSize: file.size,
         }),
       });
       const presign = await presignRes.json();
@@ -186,7 +196,8 @@ export default function UploadDialog({
         <div className="space-y-4 p-5">
           <label className="block">
             <span className="mb-1 block text-xs text-muted">
-              Image (JPEG, PNG, WebP or TIFF)
+              Image (JPEG, PNG, WebP or TIFF, up to{" "}
+              {formatBytes(MAX_UPLOAD_BYTES)})
             </span>
             <input
               type="file"
@@ -195,8 +206,14 @@ export default function UploadDialog({
               className="w-full text-sm text-muted file:mr-3 file:rounded-md file:border-0 file:bg-surface-raised file:px-3 file:py-1.5 file:text-sm file:text-foreground hover:file:bg-border"
             />
             {file && (
-              <span className="mt-1 block text-xs text-muted-dim">
-                {file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB
+              <span
+                className={`mt-1 block text-xs ${
+                  file.size > MAX_UPLOAD_BYTES ? "text-red-400" : "text-muted-dim"
+                }`}
+              >
+                {file.name} · {formatBytes(file.size)}
+                {file.size > MAX_UPLOAD_BYTES &&
+                  ` — over the ${formatBytes(MAX_UPLOAD_BYTES)} limit`}
               </span>
             )}
           </label>

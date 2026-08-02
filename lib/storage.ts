@@ -3,6 +3,7 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
+  HeadObjectCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
@@ -38,10 +39,16 @@ const client =
 /**
  * Presigned PUT so the browser uploads straight to R2. Keeps large files off
  * the serverless function entirely, which matters for full-resolution exports.
+ *
+ * `contentLength` is folded into the signature rather than merely checked
+ * before signing. A URL signed without it would accept a body of any size, so
+ * the size limit would be advisory - the client could declare 1 MB and then
+ * PUT a gigabyte. Signing it means R2 rejects any body that does not match.
  */
 export async function presignUpload(
   key: string,
   contentType: string,
+  contentLength: number,
   expiresIn = 600,
 ): Promise<string> {
   if (!client) {
@@ -55,9 +62,24 @@ export async function presignUpload(
       Bucket: R2_BUCKET,
       Key: key,
       ContentType: contentType,
+      ContentLength: contentLength,
     }),
-    { expiresIn },
+    {
+      expiresIn,
+      // Browsers set Content-Length automatically from the body, so a mismatch
+      // is a signature failure rather than something the client can talk its
+      // way around.
+      signableHeaders: new Set(["content-length", "content-type"]),
+    },
   );
+}
+
+/** Size of a stored object without pulling its bytes into the function. */
+export async function headObjectSize(key: string): Promise<number | null> {
+  const res = await requireClient().send(
+    new HeadObjectCommand({ Bucket: R2_BUCKET, Key: key }),
+  );
+  return res.ContentLength ?? null;
 }
 
 function requireClient() {
