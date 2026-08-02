@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { BinderCell } from "@/lib/queries";
 import { publicUrl } from "@/lib/images";
 import ObjectModal from "./ObjectModal";
+import ObjectPlaceholder from "./ObjectPlaceholder";
 
 export default function BinderGrid({
   cells,
@@ -42,7 +43,13 @@ export default function BinderGrid({
                   loading="lazy"
                   className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]"
                 />
-              ) : null}
+              ) : (
+                <ObjectPlaceholder
+                  type={cell.object.type}
+                  seed={cell.object.id}
+                  className="h-full w-full p-2 text-muted-dim/70 transition duration-300 group-hover:text-muted"
+                />
+              )}
 
               {/* Number sits bottom-left: always legible on empty cells, and
                   over a scrim once there's an image behind it. */}

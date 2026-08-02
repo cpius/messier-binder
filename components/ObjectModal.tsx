@@ -7,6 +7,7 @@ import type { Image } from "@/lib/schema";
 import { OBJECT_TYPE_LABELS, formatDistance } from "@/lib/messier";
 import { publicUrl } from "@/lib/images";
 import UploadDialog from "./UploadDialog";
+import ObjectPlaceholder from "./ObjectPlaceholder";
 
 interface Props {
   cell: BinderCell;
@@ -141,9 +142,16 @@ export default function ObjectModal({
                   className="h-full w-full object-contain"
                 />
               ) : (
-                <p className="px-6 text-center text-sm text-muted-dim">
-                  No image yet.
-                </p>
+                <div className="flex flex-col items-center gap-3">
+                  <ObjectPlaceholder
+                    type={object.type}
+                    seed={object.id}
+                    className="h-40 w-40 text-muted-dim/70"
+                  />
+                  <p className="text-sm text-muted-dim">
+                    No image of {object.slug} yet.
+                  </p>
+                </div>
               )}
             </div>
 
