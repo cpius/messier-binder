@@ -19,7 +19,7 @@ export default function BinderHeader({
   const total = cells.length;
 
   return (
-    <header className="flex shrink-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 sm:py-3">
+    <header className="flex shrink-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3 py-2 sm:px-5 sm:py-3">
       <div className="flex items-baseline gap-3">
         <h1 className="text-lg font-semibold tracking-tight sm:text-xl">
           {title}

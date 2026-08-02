@@ -77,7 +77,7 @@ export default function BinderFilters({
   ).filter((t) => (typeCounts[t] ?? 0) > 0);
 
   return (
-    <div className="flex shrink-0 items-center gap-2 overflow-x-auto py-1">
+    <div className="flex shrink-0 items-center gap-2 overflow-x-auto px-3 py-1 sm:px-5">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

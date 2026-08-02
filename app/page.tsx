@@ -13,8 +13,10 @@ export default async function Home() {
   const cells = await getBinder(user?.id ?? null);
 
   return (
+    // No padding or max-width here: the grid runs edge to edge. The header
+    // and any notices pad themselves instead.
     // min-h-0 lets the grid child shrink instead of overflowing the column.
-    <main className="mx-auto flex w-full max-w-[1800px] min-h-0 flex-1 flex-col px-2 pb-2 sm:px-4 sm:pb-4">
+    <main className="flex w-full min-h-0 flex-1 flex-col">
       <BinderHeader
         title={user ? "Your binder" : "Messier Binder"}
         subtitle={
@@ -26,7 +28,7 @@ export default async function Home() {
       />
 
       {!isDbConfigured && (
-        <div className="mb-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-muted">
+        <div className="mx-3 mb-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-muted sm:mx-5">
           <strong className="font-medium text-foreground">
             Database not connected.
           </strong>{" "}
@@ -35,7 +37,7 @@ export default async function Home() {
       )}
 
       {!user && isDbConfigured && (
-        <p className="mb-2 text-sm text-muted">
+        <p className="mb-2 px-3 text-sm text-muted sm:px-5">
           <Link href="/signin" className="text-accent hover:underline">
             Sign in
           </Link>{" "}

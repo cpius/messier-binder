@@ -35,7 +35,7 @@ export default async function UserBinder({
   const isOwner = viewer?.id === owner.id;
 
   return (
-    <main className="mx-auto flex w-full max-w-[1800px] min-h-0 flex-1 flex-col px-2 pb-2 sm:px-4 sm:pb-4">
+    <main className="flex w-full min-h-0 flex-1 flex-col">
       <BinderHeader
         title={
           isOwner ? "Your binder" : `${owner.name ?? owner.username}’s binder`

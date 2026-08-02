@@ -11,6 +11,7 @@ import ObjectPlaceholder from "./ObjectPlaceholder";
 import type { UploadDefaults } from "@/lib/uploadDefaults";
 import { getObservingInfo } from "@/lib/observing";
 import { getAge, formatAge, ageBasis } from "@/lib/ages";
+import ImageViewer from "./ImageViewer";
 
 interface Props {
   cell: BinderCell;
@@ -61,6 +62,7 @@ export default function ObjectModal({
     cell.selected?.id ?? null,
   );
   const [showUpload, setShowUpload] = useState(false);
+  const [showViewer, setShowViewer] = useState(false);
   const [pending, setPending] = useState(false);
 
   const active = all.find((i) => i.id === activeId) ?? cell.selected ?? null;
@@ -91,10 +93,11 @@ export default function ObjectModal({
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      // The upload form owns the keyboard while it is open. Escape would
-      // unmount it and discard everything typed, and the arrow keys would
-      // jump to another object mid-edit.
-      if (showUpload) return;
+      // The upload form and the full-size viewer own the keyboard while they
+      // are open. Escape would unmount the form and discard everything typed,
+      // and the arrows would jump to another object instead of paging through
+      // the viewer's own images.
+      if (showUpload || showViewer) return;
 
       // Never hijack arrows from a field: they move the caret.
       const t = e.target as HTMLElement | null;
@@ -120,7 +123,7 @@ export default function ObjectModal({
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [onClose, onPrev, onNext, showUpload]);
+  }, [onClose, onPrev, onNext, showUpload, showViewer]);
 
   return (
     <div
@@ -161,12 +164,18 @@ export default function ObjectModal({
           <div>
             <div className="starfield flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg border border-border bg-black">
               {active ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={publicUrl(active.storageKey)}
-                  alt={`${object.slug}${object.name ? ` — ${object.name}` : ""}`}
-                  className="h-full w-full object-contain"
-                />
+                <button
+                  onClick={() => setShowViewer(true)}
+                  aria-label={`View ${object.slug} full size`}
+                  className="group h-full w-full"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={publicUrl(active.storageKey)}
+                    alt={`${object.slug}${object.name ? ` — ${object.name}` : ""}`}
+                    className="h-full w-full object-contain transition group-hover:brightness-110"
+                  />
+                </button>
               ) : (
                 <div className="flex flex-col items-center gap-3">
                   <ObjectPlaceholder
@@ -302,8 +311,17 @@ export default function ObjectModal({
               </p>
             )}
 
+            {active && (
+              <button
+                onClick={() => setShowViewer(true)}
+                className="mt-6 w-full rounded-md border border-border px-3 py-1.5 text-sm text-muted transition hover:border-border-bright hover:text-foreground"
+              >
+                View full size
+              </button>
+            )}
+
             <div
-              className={`mt-6 flex-wrap gap-2 ${canEdit ? "flex" : "hidden"}`}
+              className={`mt-2 flex-wrap gap-2 ${canEdit ? "flex" : "hidden"}`}
             >
               <button
                 onClick={() => setShowUpload(true)}
@@ -353,6 +371,18 @@ export default function ObjectModal({
           </button>
         </footer>
       </div>
+
+      {showViewer && active && (
+        <ImageViewer
+          object={object}
+          images={all.length > 0 ? all : [active]}
+          startIndex={Math.max(
+            0,
+            all.findIndex((i) => i.id === active.id),
+          )}
+          onClose={() => setShowViewer(false)}
+        />
+      )}
 
       {showUpload && (
         <UploadDialog
