@@ -151,7 +151,11 @@ export default function UploadDialog({
   return (
     <div
       className="fixed inset-0 z-60 flex items-start justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm sm:items-center"
-      onClick={busy ? undefined : onClose}
+      // Clicking the backdrop does nothing on purpose. This form holds typed
+      // capture details, and dismissing it would discard them. Also stops the
+      // click reaching the object modal's backdrop underneath, which would
+      // otherwise unmount this form and lose the same data.
+      onClick={(e) => e.stopPropagation()}
       role="dialog"
       aria-modal="true"
       aria-label={`Add an image of ${object.slug}`}

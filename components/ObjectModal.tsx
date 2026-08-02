@@ -9,6 +9,7 @@ import { publicUrl } from "@/lib/images";
 import UploadDialog from "./UploadDialog";
 import ObjectPlaceholder from "./ObjectPlaceholder";
 import type { UploadDefaults } from "@/lib/uploadDefaults";
+import { getObservingInfo } from "@/lib/observing";
 
 interface Props {
   cell: BinderCell;
@@ -62,6 +63,7 @@ export default function ObjectModal({
   const [pending, setPending] = useState(false);
 
   const active = all.find((i) => i.id === activeId) ?? cell.selected ?? null;
+  const observing = getObservingInfo(object);
 
   async function selectActive() {
     if (!active || active.isSelected) return;
@@ -86,6 +88,23 @@ export default function ObjectModal({
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      // The upload form owns the keyboard while it is open. Escape would
+      // unmount it and discard everything typed, and the arrow keys would
+      // jump to another object mid-edit.
+      if (showUpload) return;
+
+      // Never hijack arrows from a field: they move the caret.
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable)
+      ) {
+        return;
+      }
+
       if (e.key === "Escape") onClose();
       if (e.key === "ArrowLeft" && onPrev) onPrev();
       if (e.key === "ArrowRight" && onNext) onNext();
@@ -98,7 +117,7 @@ export default function ObjectModal({
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [onClose, onPrev, onNext]);
+  }, [onClose, onPrev, onNext, showUpload]);
 
   return (
     <div
@@ -155,6 +174,20 @@ export default function ObjectModal({
                   <p className="text-sm text-muted-dim">
                     No image of {object.slug} yet.
                   </p>
+                  {observing && (
+                    <div className="max-w-xs px-4 text-center">
+                      <p className="text-sm text-foreground/80">
+                        Best in{" "}
+                        <span className="text-accent">{observing.north}</span>{" "}
+                        ({observing.northMonths}) from the northern hemisphere,{" "}
+                        <span className="text-accent">{observing.south}</span> (
+                        {observing.southMonths}) from the southern.
+                      </p>
+                      <p className="mt-1.5 text-xs text-muted-dim">
+                        {observing.bandNote}
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -206,6 +239,11 @@ export default function ObjectModal({
                 label="Distance"
                 value={formatDistance(object.distanceKly)}
               />
+              <Detail
+                label="Best seen"
+                value={observing ? observing.summary : null}
+              />
+              <Detail label="Sky" value={observing ? observing.bandLabel : null} />
             </dl>
 
             {active ? (
