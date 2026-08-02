@@ -1,16 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import type { ObjectType } from "@/lib/messier";
 import { OBJECT_TYPE_LABELS } from "@/lib/messier";
 import type { SkyBand } from "@/lib/observing";
 import { SKY_BANDS } from "@/lib/observing";
 
 /**
- * Filter chips for object type and sky band.
+ * Filter chips for object type and sky band, folded away by default.
  *
- * Kept to a single scrolling row rather than a wrapping block. Thirteen chips
- * would wrap to three lines on a phone, and every line taken here comes
- * straight out of the grid, which has to fit the viewport.
+ * The toggle and the chips share one row rather than the chips dropping into
+ * a panel beneath. Every pixel here comes out of the grid, which has to fit
+ * the viewport, so unfolding costs no height at all - the row just scrolls
+ * sideways. Collapsed, the whole control is one small button.
  */
 
 function Chip({
@@ -31,7 +33,7 @@ function Chip({
       onClick={onClick}
       disabled={empty && !active}
       aria-pressed={active}
-      className={`shrink-0 rounded-full border px-2.5 py-1 text-xs whitespace-nowrap transition ${
+      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs whitespace-nowrap transition ${
         active
           ? "border-accent bg-accent/15 text-accent"
           : "border-border text-muted hover:border-border-bright hover:text-foreground"
@@ -66,50 +68,83 @@ export default function BinderFilters({
   onToggleBand: (b: SkyBand) => void;
   onClear: () => void;
 }) {
-  const active = types.size > 0 || bands.size > 0;
+  const [open, setOpen] = useState(false);
+  const activeCount = types.size + bands.size;
+  const active = activeCount > 0;
 
-  // Types with nothing in the catalogue are not worth a chip at all.
   const shownTypes = (
     Object.keys(OBJECT_TYPE_LABELS) as ObjectType[]
   ).filter((t) => (typeCounts[t] ?? 0) > 0);
 
   return (
-    <div className="flex shrink-0 items-center gap-2 overflow-x-auto pb-2">
-      {shownTypes.map((t) => (
-        <Chip
-          key={t}
-          label={OBJECT_TYPE_LABELS[t]}
-          count={typeCounts[t] ?? 0}
-          active={types.has(t)}
-          onClick={() => onToggleType(t)}
-        />
-      ))}
+    <div className="flex shrink-0 items-center gap-2 overflow-x-auto py-1">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs whitespace-nowrap transition ${
+          active
+            ? "border-accent/60 text-accent"
+            : "border-border text-muted hover:border-border-bright hover:text-foreground"
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className={`mr-1 inline-block transition-transform ${open ? "rotate-90" : ""}`}
+        >
+          ›
+        </span>
+        Filters
+        {active && <span className="ml-1.5 font-mono">{activeCount}</span>}
+      </button>
 
-      <span className="h-4 w-px shrink-0 bg-border" aria-hidden="true" />
+      {/* Folded away but the active selection still needs to be visible,
+          otherwise the grid looks wrong for no apparent reason. */}
+      {!open && active && (
+        <span className="shrink-0 font-mono text-xs whitespace-nowrap text-muted">
+          {visible} / {total}
+        </span>
+      )}
 
-      {SKY_BANDS.map(({ band, label }) => (
-        <Chip
-          key={band}
-          label={label}
-          count={bandCounts[band] ?? 0}
-          active={bands.has(band)}
-          onClick={() => onToggleBand(band)}
-        />
-      ))}
-
-      {active && (
+      {open && (
         <>
+          {shownTypes.map((t) => (
+            <Chip
+              key={t}
+              label={OBJECT_TYPE_LABELS[t]}
+              count={typeCounts[t] ?? 0}
+              active={types.has(t)}
+              onClick={() => onToggleType(t)}
+            />
+          ))}
+
           <span className="h-4 w-px shrink-0 bg-border" aria-hidden="true" />
-          <button
-            type="button"
-            onClick={onClear}
-            className="shrink-0 rounded-full px-2.5 py-1 text-xs whitespace-nowrap text-muted-dim transition hover:text-foreground"
-          >
-            Clear
-          </button>
-          <span className="shrink-0 font-mono text-xs whitespace-nowrap text-muted">
-            {visible} / {total}
-          </span>
+
+          {SKY_BANDS.map(({ band, label }) => (
+            <Chip
+              key={band}
+              label={label}
+              count={bandCounts[band] ?? 0}
+              active={bands.has(band)}
+              onClick={() => onToggleBand(band)}
+            />
+          ))}
+
+          {active && (
+            <>
+              <span className="h-4 w-px shrink-0 bg-border" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={onClear}
+                className="shrink-0 rounded-full px-2.5 py-0.5 text-xs whitespace-nowrap text-muted-dim transition hover:text-foreground"
+              >
+                Clear
+              </button>
+              <span className="shrink-0 font-mono text-xs whitespace-nowrap text-muted">
+                {visible} / {total}
+              </span>
+            </>
+          )}
         </>
       )}
     </div>
