@@ -19,26 +19,44 @@ const LABEL_MIN_PX = 46;
 
 interface Layout {
   cols: number;
-  size: number;
+  cellW: number;
+  cellH: number;
 }
 
 /**
- * Pick the column count that makes the cells as large as possible while the
- * whole grid still fits the box.
+ * Choose a column count, then fill the width exactly.
  *
  * Every count from 1 to n is tried rather than only the divisors of 110: an
  * exact rectangle is tidier but often much smaller. On a 16:9 desktop, the
  * best exact factor is 11x10, while 15x8 - with a part-filled last row -
  * yields noticeably bigger cells.
+ *
+ * Sizing cells as squares of that winning dimension left a margin down both
+ * sides whenever height was the binding constraint, which is most aspect
+ * ratios rather than a rare case: 109px a side at 2560x1160, and the same at
+ * 1920x880. So the column width is taken from the box instead, and the height
+ * is clamped so cells are never taller than wide and never overflow.
+ *
+ * Cells come out square when width binds, and modestly wider than tall when
+ * height does - about 9% at 2560x1160. Images are object-cover so they simply
+ * crop a little differently.
  */
 function bestLayout(width: number, height: number, n: number): Layout {
-  let best: Layout = { cols: 1, size: 0 };
-  for (let cols = 1; cols <= n; cols++) {
-    const rows = Math.ceil(n / cols);
-    const size = Math.min(width / cols, height / rows);
-    if (size > best.size) best = { cols, size };
+  if (n === 0) return { cols: 1, cellW: 0, cellH: 0 };
+
+  let cols = 1;
+  let bestSquare = 0;
+  for (let c = 1; c <= n; c++) {
+    const rows = Math.ceil(n / c);
+    const square = Math.min(width / c, height / rows);
+    if (square > bestSquare) {
+      bestSquare = square;
+      cols = c;
+    }
   }
-  return best;
+
+  const rows = Math.ceil(n / cols);
+  return { cols, cellW: width / cols, cellH: Math.min(width / cols, height / rows) };
 }
 
 export default function BinderGrid({
@@ -54,7 +72,11 @@ export default function BinderGrid({
   const [bands, setBands] = useState<Set<SkyBand>>(new Set());
   const boxRef = useRef<HTMLDivElement>(null);
   // Rendered at zero until measured, so nothing flashes at the wrong size.
-  const [layout, setLayout] = useState<Layout>({ cols: 11, size: 0 });
+  const [layout, setLayout] = useState<Layout>({
+    cols: 11,
+    cellW: 0,
+    cellH: 0,
+  });
 
 
   // Derived from the binder already in memory, so reusing a previous setup
@@ -122,7 +144,9 @@ export default function BinderGrid({
       if (width < 1 || height < 1) return;
       const next = bestLayout(width, height, visible.length);
       setLayout((prev) =>
-        prev.cols === next.cols && Math.abs(prev.size - next.size) < 0.5
+        prev.cols === next.cols &&
+        Math.abs(prev.cellW - next.cellW) < 0.5 &&
+        Math.abs(prev.cellH - next.cellH) < 0.5
           ? prev
           : next,
       );
@@ -160,8 +184,8 @@ export default function BinderGrid({
   }, [visible.length]);
 
   const open = openIndex !== null ? visible[openIndex] : null;
-  const { cols, size } = layout;
-  const showLabels = size >= LABEL_MIN_PX;
+  const { cols, cellW, cellH } = layout;
+  const showLabels = Math.min(cellW, cellH) >= LABEL_MIN_PX;
 
   return (
     <>
@@ -181,8 +205,8 @@ export default function BinderGrid({
         <div
           className="grid h-full content-center justify-center"
           style={{
-            gridTemplateColumns: `repeat(${cols}, ${size}px)`,
-            visibility: size > 0 ? "visible" : "hidden",
+            gridTemplateColumns: `repeat(${cols}, ${cellW}px)`,
+            visibility: cellW > 0 ? "visible" : "hidden",
           }}
         >
           {visible.map((cell, i) => {
@@ -191,7 +215,7 @@ export default function BinderGrid({
               <button
                 key={cell.object.id}
                 onClick={() => setOpenIndex(i)}
-                style={{ width: size, height: size }}
+                style={{ width: cellW, height: cellH }}
                 aria-label={`${cell.object.slug}${
                   cell.object.name ? ` — ${cell.object.name}` : ""
                 }${img ? "" : " — no image yet"}`}
