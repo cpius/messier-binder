@@ -8,9 +8,19 @@ export default async function Header() {
   return (
     <header className="border-b border-border">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-        <Link href="/" className="font-semibold tracking-tight">
-          Messier Binder
-        </Link>
+        <div className="flex items-baseline gap-4">
+          <Link href="/" className="font-semibold tracking-tight">
+            Messier Binder
+          </Link>
+          {/* In the global header rather than on the home page alone, so it is
+              reachable from anywhere including someone else's binder. */}
+          <Link
+            href="/top"
+            className="text-sm text-muted transition hover:text-foreground"
+          >
+            Top binders
+          </Link>
+        </div>
 
         {user ? (
           <div className="flex items-center gap-3">

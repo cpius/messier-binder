@@ -83,3 +83,47 @@ export async function getObjectImages(
 export function countCompleted(cells: BinderCell[]): number {
   return cells.filter((c) => c.imageCount > 0).length;
 }
+
+export interface LeaderboardRow {
+  id: string;
+  username: string | null;
+  name: string | null;
+  avatar: string | null;
+  /** Distinct catalogue objects with at least one image. */
+  completed: number;
+  /** Total images uploaded, which can exceed `completed`. */
+  uploads: number;
+}
+
+/**
+ * Binders ranked by how much of the catalogue they cover.
+ *
+ * Ranking is on distinct objects, not image count: someone with thirty shots
+ * of Orion has not covered more of the catalogue than someone with thirty
+ * different objects. Ties break on who joined first, so a later arrival does
+ * not leapfrog an equal score.
+ *
+ * Accounts with nothing uploaded are left out rather than filling the table
+ * with zeroes.
+ */
+export async function getLeaderboard(limit = 100): Promise<LeaderboardRow[]> {
+  if (!db) return [];
+
+  return db
+    .select({
+      id: users.id,
+      username: users.username,
+      name: users.name,
+      avatar: users.image,
+      completed: sql<number>`count(distinct ${images.messierId})::int`,
+      uploads: sql<number>`count(${images.id})::int`,
+    })
+    .from(users)
+    .innerJoin(images, eq(images.userId, users.id))
+    .groupBy(users.id, users.username, users.name, users.image, users.createdAt)
+    .orderBy(
+      desc(sql`count(distinct ${images.messierId})`),
+      asc(users.createdAt),
+    )
+    .limit(limit);
+}
