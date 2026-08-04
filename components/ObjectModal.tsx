@@ -12,6 +12,7 @@ import type { UploadDefaults } from "@/lib/uploadDefaults";
 import { getObservingInfo } from "@/lib/observing";
 import { getAge, formatAge, ageBasis } from "@/lib/ages";
 import ImageViewer from "./ImageViewer";
+import LikeButton from "./LikeButton";
 
 interface Props {
   cell: BinderCell;
@@ -19,6 +20,8 @@ interface Props {
   canEdit?: boolean;
   /** Setup carried over from previous uploads. */
   uploadDefaults: UploadDefaults;
+  /** Liking needs an account; signed out the control links through sign-in. */
+  isSignedIn: boolean;
   onClose: () => void;
   onPrev?: () => void;
   onNext?: () => void;
@@ -52,6 +55,7 @@ export default function ObjectModal({
   cell,
   canEdit = false,
   uploadDefaults,
+  isSignedIn,
   onClose,
   onPrev,
   onNext,
@@ -312,9 +316,30 @@ export default function ObjectModal({
             )}
 
             {active && (
+              <div className="mt-6 flex items-center gap-2">
+                <LikeButton
+                  /* Keyed on the server's values, not just the image id.
+                     LikeButton seeds its state from these props and holds an
+                     optimistic value thereafter, so without the count in the
+                     key a refresh would leave a stale heart - which is exactly
+                     what happened to a like applied on return from sign-in. */
+                  key={`${active.id}:${active.likeCount}:${active.likedByViewer}`}
+                  imageId={active.id}
+                  messierId={object.id}
+                  likeCount={active.likeCount}
+                  liked={active.likedByViewer}
+                  isSignedIn={isSignedIn}
+                />
+                <span className="text-xs text-muted-dim">
+                  {active.likeCount === 1 ? "1 like" : `${active.likeCount} likes`}
+                </span>
+              </div>
+            )}
+
+            {active && (
               <button
                 onClick={() => setShowViewer(true)}
-                className="mt-6 w-full rounded-md border border-border px-3 py-1.5 text-sm text-muted transition hover:border-border-bright hover:text-foreground"
+                className="mt-2 w-full rounded-md border border-border px-3 py-1.5 text-sm text-muted transition hover:border-border-bright hover:text-foreground"
               >
                 View full size
               </button>

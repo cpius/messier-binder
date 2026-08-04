@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const user = await getCurrentUser();
-  const cells = await getBinder(user?.id ?? null);
+  const cells = await getBinder(user?.id ?? null, user?.id ?? null);
 
   return (
     // No padding or max-width here: the grid runs edge to edge. The header
@@ -45,7 +45,11 @@ export default async function Home() {
         </p>
       )}
 
-      <BinderGrid cells={cells} canEdit={Boolean(user)} />
+      <BinderGrid
+        cells={cells}
+        canEdit={Boolean(user)}
+        isSignedIn={Boolean(user)}
+      />
     </main>
   );
 }

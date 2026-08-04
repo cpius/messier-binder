@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { BinderCell } from "@/lib/queries";
 import { publicUrl } from "@/lib/images";
 import ObjectModal from "./ObjectModal";
@@ -62,12 +63,27 @@ function bestLayout(width: number, height: number, n: number): Layout {
 export default function BinderGrid({
   cells,
   canEdit = false,
+  isSignedIn = false,
 }: {
   cells: BinderCell[];
   /** False when viewing someone else's binder - hides all mutating actions. */
   canEdit?: boolean;
+  /** Anyone signed in can like, including on someone else's binder. */
+  isSignedIn?: boolean;
 }) {
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  // ?m=<catalogue number> opens that object. Read once as initial state rather
+  // than synced both ways: prev/next and the filters drive it from here on,
+  // and a two-way binding would fight them.
+  const [openIndex, setOpenIndex] = useState<number | null>(() => {
+    const m = Number(searchParams.get("m"));
+    if (!m) return null;
+    const i = cells.findIndex((c) => c.object.id === m);
+    return i >= 0 ? i : null;
+  });
   const [types, setTypes] = useState<Set<ObjectType>>(new Set());
   const [bands, setBands] = useState<Set<SkyBand>>(new Set());
   const boxRef = useRef<HTMLDivElement>(null);
@@ -183,6 +199,34 @@ export default function BinderGrid({
     };
   }, [visible.length]);
 
+  // A like clicked while signed out is carried through sign-in as ?like=,
+  // and applied on the way back so the trip actually accomplishes something.
+  const pendingLike = searchParams.get("like");
+  useEffect(() => {
+    if (!pendingLike || !isSignedIn) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        await fetch("/api/likes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ imageId: pendingLike }),
+        });
+      } catch {
+        // Nothing useful to say here; the heart simply stays empty.
+      }
+      if (cancelled) return;
+      // Drop ?like= so a reload does not replay it, keeping ?m= so the object
+      // stays open, then re-render with the like counted.
+      const m = searchParams.get("m");
+      router.replace(m ? `${pathname}?m=${m}` : pathname, { scroll: false });
+      router.refresh();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [pendingLike, isSignedIn, pathname, router, searchParams]);
+
   const open = openIndex !== null ? visible[openIndex] : null;
   const { cols, cellW, cellH } = layout;
   const showLabels = Math.min(cellW, cellH) >= LABEL_MIN_PX;
@@ -279,6 +323,7 @@ export default function BinderGrid({
           key={open.object.id}
           cell={open}
           canEdit={canEdit}
+          isSignedIn={isSignedIn}
           uploadDefaults={uploadDefaults}
           onClose={() => setOpenIndex(null)}
           onPrev={openIndex > 0 ? () => setOpenIndex(openIndex - 1) : undefined}

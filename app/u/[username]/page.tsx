@@ -32,7 +32,7 @@ export default async function UserBinder({
   if (!owner) notFound();
 
   const viewer = await getCurrentUser();
-  const cells = await getBinder(owner.id);
+  const cells = await getBinder(owner.id, viewer?.id ?? null);
   const isOwner = viewer?.id === owner.id;
 
   /**
@@ -61,7 +61,11 @@ export default async function UserBinder({
         cells={cells}
         action={invite}
       />
-      <BinderGrid cells={cells} canEdit={isOwner} />
+      <BinderGrid
+        cells={cells}
+        canEdit={isOwner}
+        isSignedIn={Boolean(viewer)}
+      />
     </main>
   );
 }

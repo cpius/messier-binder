@@ -1,16 +1,61 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db, isDbConfigured } from "./db";
-import { images, users, type Image, type User } from "./schema";
+import { images, likes, users, type Image, type User } from "./schema";
 import { MESSIER_OBJECTS, type MessierObject } from "./messier";
+
+/** An image plus the like state the current viewer needs to see. */
+export interface BinderImage extends Image {
+  likeCount: number;
+  /** Whether the person looking has already liked it. */
+  likedByViewer: boolean;
+}
 
 /** A grid cell: the catalogue entry plus whichever image was picked for it. */
 export interface BinderCell {
   object: MessierObject;
-  selected: Image | null;
+  selected: BinderImage | null;
   /** Every image of this object, selected first. Small enough to ship with
    *  the page, which saves a round trip when the modal opens. */
-  all: Image[];
+  all: BinderImage[];
   imageCount: number;
+}
+
+/**
+ * Attach like counts and the viewer's own likes in two queries for the whole
+ * binder, rather than per image. Both are skipped when there is nothing to
+ * look up - `inArray` with an empty list is not valid SQL.
+ */
+async function withLikes(
+  rows: Image[],
+  viewerId: string | null,
+): Promise<BinderImage[]> {
+  if (!db || rows.length === 0) {
+    return rows.map((r) => ({ ...r, likeCount: 0, likedByViewer: false }));
+  }
+
+  const ids = rows.map((r) => r.id);
+
+  const counts = await db
+    .select({ imageId: likes.imageId, n: sql<number>`count(*)::int` })
+    .from(likes)
+    .where(inArray(likes.imageId, ids))
+    .groupBy(likes.imageId);
+
+  const mine = viewerId
+    ? await db
+        .select({ imageId: likes.imageId })
+        .from(likes)
+        .where(and(eq(likes.userId, viewerId), inArray(likes.imageId, ids)))
+    : [];
+
+  const countBy = new Map(counts.map((c) => [c.imageId, Number(c.n)]));
+  const liked = new Set(mine.map((m) => m.imageId));
+
+  return rows.map((r) => ({
+    ...r,
+    likeCount: countBy.get(r.id) ?? 0,
+    likedByViewer: liked.has(r.id),
+  }));
 }
 
 export async function getUserByUsername(
@@ -34,7 +79,10 @@ export async function getUserByUsername(
  * configured this yields an empty binder rather than failing, so the grid is
  * still viewable.
  */
-export async function getBinder(userId: string | null): Promise<BinderCell[]> {
+export async function getBinder(
+  userId: string | null,
+  viewerId: string | null = null,
+): Promise<BinderCell[]> {
   if (!isDbConfigured || !db || !userId) {
     return MESSIER_OBJECTS.map((object) => ({
       object,
@@ -44,13 +92,15 @@ export async function getBinder(userId: string | null): Promise<BinderCell[]> {
     }));
   }
 
-  const rows = await db
+  const raw = await db
     .select()
     .from(images)
     .where(eq(images.userId, userId))
     .orderBy(desc(images.isSelected), desc(images.capturedAt));
 
-  const byObject = new Map<number, Image[]>();
+  const rows = await withLikes(raw, viewerId);
+
+  const byObject = new Map<number, BinderImage[]>();
   for (const row of rows) {
     const list = byObject.get(row.messierId);
     if (list) list.push(row);

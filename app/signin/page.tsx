@@ -3,9 +3,31 @@ import { auth, signIn } from "@/auth";
 
 export const dynamic = "force-dynamic";
 
-export default async function SignInPage() {
+/**
+ * Only same-origin, absolute-path redirects are allowed back.
+ *
+ * `next` arrives in the URL, so anyone can put anything there. A value like
+ * "//evil.example" is protocol-relative and would send the user off the site
+ * straight after signing in, which is the classic open-redirect phishing
+ * setup. Anything not starting with a single slash is discarded.
+ */
+function safeNext(raw: string | undefined): string {
+  if (!raw) return "/";
+  if (!raw.startsWith("/")) return "/";
+  if (raw.startsWith("//")) return "/";
+  return raw;
+}
+
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const { next } = await searchParams;
+  const target = safeNext(next);
+
   const session = await auth();
-  if (session?.user) redirect("/");
+  if (session?.user) redirect(target);
 
   const googleConfigured = Boolean(
     process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET,
@@ -15,14 +37,16 @@ export default async function SignInPage() {
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-6 py-16">
       <h1 className="text-2xl font-semibold tracking-tight">Messier Binder</h1>
       <p className="mt-1 mb-8 text-muted">
-        Sign in to start your binder of all 110 objects.
+        {next
+          ? "Sign in to like images and start your own binder."
+          : "Sign in to start your binder of all 110 objects."}
       </p>
 
       {googleConfigured ? (
         <form
           action={async () => {
             "use server";
-            await signIn("google", { redirectTo: "/" });
+            await signIn("google", { redirectTo: target });
           }}
         >
           <button

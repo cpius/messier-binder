@@ -155,7 +155,33 @@ export const images = pgTable(
   ],
 );
 
+/**
+ * One like per person per image; the composite primary key is the constraint,
+ * so a double-click cannot double-count. Both sides cascade, so deleting an
+ * image or an account takes its likes with it.
+ */
+export const likes = pgTable(
+  "likes",
+  {
+    imageId: uuid("image_id")
+      .notNull()
+      .references(() => images.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.imageId, t.userId] }),
+    // Counting likes for a set of images is the hot read.
+    index("likes_image_idx").on(t.imageId),
+  ],
+);
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Image = typeof images.$inferSelect;
+export type Like = typeof likes.$inferSelect;
 export type NewImage = typeof images.$inferInsert;
