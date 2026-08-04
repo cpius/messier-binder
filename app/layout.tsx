@@ -1,13 +1,23 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Jost, Geist_Mono } from "next/font/google";
 import Header from "@/components/Header";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+/**
+ * Futura is a licensed typeface: not on Google Fonts, and not safe to serve
+ * ourselves. macOS ships it, so anyone on a Mac gets the real thing from the
+ * stack in globals.css. Everyone else gets Jost, an open revival drawn from
+ * the same geometric skeleton - near-circular bowls, single-storey a, sharply
+ * pointed apexes - so the page keeps its character on Windows and Android
+ * rather than dropping to a generic grotesque.
+ */
+const jost = Jost({
+  variable: "--font-jost",
   subsets: ["latin"],
 });
 
+// Kept for the catalogue numbers and counts: Futura and Jost have no
+// monospace, and those columns need to line up.
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
@@ -27,7 +37,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${jost.variable} ${geistMono.variable} h-full antialiased`}
     >
       {/* The binder is sized to the viewport rather than scrolled, so the
           document itself must not scroll. */}
