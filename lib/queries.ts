@@ -1,7 +1,11 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db, isDbConfigured } from "./db";
 import { images, likes, users, type Image, type User } from "./schema";
-import { MESSIER_OBJECTS, type MessierObject } from "./messier";
+import {
+  getCatalogue,
+  type BinderObject,
+  type CatalogueId,
+} from "./catalogue";
 
 /** An image plus the like state the current viewer needs to see. */
 export interface BinderImage extends Image {
@@ -12,7 +16,7 @@ export interface BinderImage extends Image {
 
 /** A grid cell: the catalogue entry plus whichever image was picked for it. */
 export interface BinderCell {
-  object: MessierObject;
+  object: BinderObject;
   selected: BinderImage | null;
   /** Every image of this object, selected first. Small enough to ship with
    *  the page, which saves a round trip when the modal opens. */
@@ -82,9 +86,11 @@ export async function getUserByUsername(
 export async function getBinder(
   userId: string | null,
   viewerId: string | null = null,
+  catalogue: CatalogueId = "messier",
 ): Promise<BinderCell[]> {
+  const objects = getCatalogue(catalogue).objects;
   if (!isDbConfigured || !db || !userId) {
-    return MESSIER_OBJECTS.map((object) => ({
+    return objects.map((object) => ({
       object,
       selected: null,
       all: [],
@@ -95,19 +101,21 @@ export async function getBinder(
   const raw = await db
     .select()
     .from(images)
-    .where(eq(images.userId, userId))
+    .where(
+      and(eq(images.userId, userId), eq(images.catalogue, catalogue)),
+    )
     .orderBy(desc(images.isSelected), desc(images.capturedAt));
 
   const rows = await withLikes(raw, viewerId);
 
   const byObject = new Map<number, BinderImage[]>();
   for (const row of rows) {
-    const list = byObject.get(row.messierId);
+    const list = byObject.get(row.objectId);
     if (list) list.push(row);
-    else byObject.set(row.messierId, [row]);
+    else byObject.set(row.objectId, [row]);
   }
 
-  return MESSIER_OBJECTS.map((object) => {
+  return objects.map((object) => {
     const list = byObject.get(object.id) ?? [];
     // Ordered selected-first above, so falling back to [0] gives a sensible
     // cover image even when nothing has been explicitly chosen.
@@ -119,13 +127,20 @@ export async function getBinder(
 /** Every image a user has of one object, selected first. */
 export async function getObjectImages(
   userId: string,
-  messierId: number,
+  catalogue: CatalogueId,
+  objectId: number,
 ): Promise<Image[]> {
   if (!db) return [];
   return db
     .select()
     .from(images)
-    .where(and(eq(images.userId, userId), eq(images.messierId, messierId)))
+    .where(
+      and(
+        eq(images.userId, userId),
+        eq(images.catalogue, catalogue),
+        eq(images.objectId, objectId),
+      ),
+    )
     .orderBy(desc(images.isSelected), desc(images.capturedAt), asc(images.id));
 }
 
@@ -156,7 +171,10 @@ export interface LeaderboardRow {
  * Accounts with nothing uploaded are left out rather than filling the table
  * with zeroes.
  */
-export async function getLeaderboard(limit = 100): Promise<LeaderboardRow[]> {
+export async function getLeaderboard(
+  catalogue: CatalogueId = "messier",
+  limit = 100,
+): Promise<LeaderboardRow[]> {
   if (!db) return [];
 
   return db
@@ -165,14 +183,17 @@ export async function getLeaderboard(limit = 100): Promise<LeaderboardRow[]> {
       username: users.username,
       name: users.name,
       avatar: users.image,
-      completed: sql<number>`count(distinct ${images.messierId})::int`,
+      completed: sql<number>`count(distinct ${images.objectId})::int`,
       uploads: sql<number>`count(${images.id})::int`,
     })
     .from(users)
-    .innerJoin(images, eq(images.userId, users.id))
+    .innerJoin(
+      images,
+      and(eq(images.userId, users.id), eq(images.catalogue, catalogue)),
+    )
     .groupBy(users.id, users.username, users.name, users.image, users.createdAt)
     .orderBy(
-      desc(sql`count(distinct ${images.messierId})`),
+      desc(sql`count(distinct ${images.objectId})`),
       asc(users.createdAt),
     )
     .limit(limit);

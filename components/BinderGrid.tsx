@@ -10,7 +10,6 @@ import { getUploadDefaults } from "@/lib/uploadDefaults";
 import BinderFilters from "./BinderFilters";
 import type { ObjectType } from "@/lib/messier";
 import type { SkyBand } from "@/lib/observing";
-import { getSkyBand } from "@/lib/observing";
 
 /**
  * Below this the catalogue number is unreadable and just adds noise, so it is
@@ -106,8 +105,7 @@ export default function BinderGrid({
       cells.filter((c) => {
         if (types.size > 0 && !types.has(c.object.type)) return false;
         if (bands.size > 0) {
-          const band = getSkyBand(c.object);
-          if (!band || !bands.has(band)) return false;
+          if (!c.object.band || !bands.has(c.object.band)) return false;
         }
         return true;
       }),
@@ -121,8 +119,7 @@ export default function BinderGrid({
     const b: Record<string, number> = {};
     for (const c of cells) {
       t[c.object.type] = (t[c.object.type] ?? 0) + 1;
-      const band = getSkyBand(c.object);
-      if (band) b[band] = (b[band] ?? 0) + 1;
+      if (c.object.band) b[c.object.band] = (b[c.object.band] ?? 0) + 1;
     }
     return { typeCounts: t, bandCounts: b };
   }, [cells]);
@@ -325,6 +322,7 @@ export default function BinderGrid({
           canEdit={canEdit}
           isSignedIn={isSignedIn}
           uploadDefaults={uploadDefaults}
+          total={cells.length}
           onClose={() => setOpenIndex(null)}
           onPrev={openIndex > 0 ? () => setOpenIndex(openIndex - 1) : undefined}
           onNext={

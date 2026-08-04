@@ -13,6 +13,7 @@ import {
 } from "@/lib/storage";
 import { MAX_UPLOAD_BYTES, MAX_PIXELS, formatBytes } from "@/lib/limits";
 import { thumbKey as buildThumbKey } from "@/lib/images";
+import { isValidObjectId, parseCatalogue } from "@/lib/catalogue";
 
 export const runtime = "nodejs";
 // Thumbnailing a large stacked export can take a little while.
@@ -39,7 +40,8 @@ const optionalNumber = z
 
 const Body = z.object({
   imageId: z.string().uuid(),
-  messierId: z.number().int().min(1).max(110),
+  catalogue: z.enum(["messier", "solar"]).default("messier"),
+  objectId: z.number().int().positive(),
   storageKey: z.string().min(1),
   makeSelected: z.boolean().optional().default(false),
 
@@ -88,6 +90,13 @@ export async function POST(req: Request) {
     );
   }
   const input = parsed.data;
+  const catalogue = parseCatalogue(input.catalogue);
+  if (!isValidObjectId(catalogue, input.objectId)) {
+    return NextResponse.json(
+      { error: `No object ${input.objectId} in the ${catalogue} catalogue.` },
+      { status: 400 },
+    );
+  }
 
   // The key is built server-side at presign time and embeds the user id, so
   // reject anything that does not belong to the caller.
@@ -137,7 +146,7 @@ export async function POST(req: Request) {
       .webp({ quality: 82 })
       .toBuffer();
 
-    thumb = buildThumbKey(user.id, input.messierId, input.imageId);
+    thumb = buildThumbKey(user.id, catalogue, input.objectId, input.imageId);
     await putObject(thumb, thumbBuf, "image/webp");
   } catch (e) {
     // The original is already in the bucket; leaving it there orphaned would
@@ -161,7 +170,8 @@ export async function POST(req: Request) {
       .where(
         and(
           eq(images.userId, user.id),
-          eq(images.messierId, input.messierId),
+          eq(images.catalogue, catalogue),
+          eq(images.objectId, input.objectId),
           eq(images.isSelected, true),
         ),
       )
@@ -178,7 +188,8 @@ export async function POST(req: Request) {
         .where(
           and(
             eq(images.userId, user.id),
-            eq(images.messierId, input.messierId),
+            eq(images.catalogue, catalogue),
+            eq(images.objectId, input.objectId),
             eq(images.isSelected, true),
           ),
         );
@@ -189,7 +200,8 @@ export async function POST(req: Request) {
       .values({
         id: input.imageId,
         userId: user.id,
-        messierId: input.messierId,
+        catalogue,
+        objectId: input.objectId,
         storageKey: input.storageKey,
         thumbKey: thumb,
         width,

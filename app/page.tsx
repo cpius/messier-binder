@@ -1,16 +1,26 @@
 import Link from "next/link";
 import BinderGrid from "@/components/BinderGrid";
 import BinderHeader from "@/components/BinderHeader";
+import CatalogueTabs from "@/components/CatalogueTabs";
 import { getBinder } from "@/lib/queries";
 import { isDbConfigured } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { getCatalogue, parseCatalogue } from "@/lib/catalogue";
 
 // The binder depends on who is asking, so it cannot be statically rendered.
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ c?: string }>;
+}) {
+  const { c } = await searchParams;
+  const catalogue = parseCatalogue(c);
+  const meta = getCatalogue(catalogue);
+
   const user = await getCurrentUser();
-  const cells = await getBinder(user?.id ?? null, user?.id ?? null);
+  const cells = await getBinder(user?.id ?? null, user?.id ?? null, catalogue);
 
   return (
     // No padding or max-width here: the grid runs edge to edge. The header
@@ -18,13 +28,12 @@ export default async function Home() {
     // min-h-0 lets the grid child shrink instead of overflowing the column.
     <main className="flex w-full min-h-0 flex-1 flex-col">
       <BinderHeader
-        title={user ? "Your binder" : "Messier Binder"}
+        title={user ? "Your binder" : meta.title}
         subtitle={
-          user
-            ? "Click any object to see details or add an image."
-            : "All 110 objects in Charles Messier’s catalogue."
+          user ? "Click any object to see details or add an image." : meta.subtitle
         }
         cells={cells}
+        tabs={<CatalogueTabs current={catalogue} basePath="/" />}
       />
 
       {!isDbConfigured && (

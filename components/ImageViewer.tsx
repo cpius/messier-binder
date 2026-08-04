@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Image } from "@/lib/schema";
-import type { MessierObject } from "@/lib/messier";
+import type { BinderObject } from "@/lib/catalogue";
 import { publicUrl } from "@/lib/images";
 
 /**
@@ -19,7 +19,7 @@ export default function ImageViewer({
   startIndex,
   onClose,
 }: {
-  object: MessierObject;
+  object: BinderObject;
   images: Image[];
   startIndex: number;
   onClose: () => void;

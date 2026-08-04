@@ -14,13 +14,15 @@ import { usePathname } from "next/navigation";
  */
 export default function LikeButton({
   imageId,
-  messierId,
+  objectId,
+  catalogue,
   likeCount,
   liked,
   isSignedIn,
 }: {
   imageId: string;
-  messierId: number;
+  objectId: number;
+  catalogue: string;
   likeCount: number;
   liked: boolean;
   isSignedIn: boolean;
@@ -43,7 +45,11 @@ export default function LikeButton({
   );
 
   if (!isSignedIn) {
-    const back = `${pathname}?m=${messierId}&like=${imageId}`;
+    // The catalogue rides along too, or signing in would drop you back on
+    // the Messier binder with a solar object id.
+    const params = new URLSearchParams({ m: String(objectId), like: imageId });
+    if (catalogue !== "messier") params.set("c", catalogue);
+    const back = `${pathname}?${params}`;
     return (
       <Link
         href={`/signin?next=${encodeURIComponent(back)}`}

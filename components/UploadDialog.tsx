@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { MessierObject } from "@/lib/messier";
+import type { BinderObject } from "@/lib/catalogue";
 import type { UploadDefaults } from "@/lib/uploadDefaults";
 import { MAX_UPLOAD_BYTES, formatBytes } from "@/lib/limits";
 
 interface Props {
-  object: MessierObject;
+  object: BinderObject;
   /** True when the object already has images, so selecting is a real choice. */
   hasExisting: boolean;
   /** Setup carried over from previous uploads. */
@@ -110,7 +110,8 @@ export default function UploadDialog({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messierId: object.id,
+          catalogue: object.catalogue,
+          objectId: object.id,
           contentType: file.type,
           byteSize: file.size,
         }),
@@ -133,7 +134,8 @@ export default function UploadDialog({
 
       const body: Record<string, unknown> = {
         imageId: presign.imageId,
-        messierId: object.id,
+        catalogue: object.catalogue,
+        objectId: object.id,
         storageKey: presign.key,
         makeSelected: form.get("makeSelected") === "on",
       };
@@ -224,10 +226,10 @@ export default function UploadDialog({
                 {prefill ? (
                   <>
                     Equipment filled in from your last upload
-                    {defaults.source && (
+                    {defaults.sourceLabel && (
                       <span className="text-muted-dim">
                         {" "}
-                        (M{defaults.source.messierId})
+                        ({defaults.sourceLabel})
                       </span>
                     )}
                     .

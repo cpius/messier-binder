@@ -11,6 +11,7 @@
  */
 
 export type ObjectType =
+  // Deep sky, from the Messier catalogue.
   | "galaxy"
   | "globular-cluster"
   | "open-cluster"
@@ -19,7 +20,14 @@ export type ObjectType =
   | "supernova-remnant"
   | "star-cloud"
   | "double-star"
-  | "asterism";
+  | "asterism"
+  // Solar System.
+  | "star"
+  | "moon"
+  | "rocky-planet"
+  | "gas-giant"
+  | "ringed-planet"
+  | "ice-giant";
 
 export interface MessierObject {
   /** Catalogue number, 1-110 */
@@ -46,6 +54,12 @@ export const OBJECT_TYPE_LABELS: Record<ObjectType, string> = {
   "star-cloud": "Star cloud",
   "double-star": "Double star",
   asterism: "Asterism",
+  star: "Star",
+  moon: "Moon",
+  "rocky-planet": "Rocky planet",
+  "gas-giant": "Gas giant",
+  "ringed-planet": "Ringed planet",
+  "ice-giant": "Ice giant",
 };
 
 const raw: Array<

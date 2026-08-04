@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { getLeaderboard } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/auth";
-import { MESSIER_OBJECTS } from "@/lib/messier";
+import CatalogueTabs from "@/components/CatalogueTabs";
+import { getCatalogue, parseCatalogue } from "@/lib/catalogue";
 
 export const dynamic = "force-dynamic";
 
@@ -11,11 +12,17 @@ export const metadata: Metadata = {
   description: "Who has covered the most of the Messier catalogue.",
 };
 
-const TOTAL = MESSIER_OBJECTS.length;
+export default async function TopBinders({
+  searchParams,
+}: {
+  searchParams: Promise<{ c?: string }>;
+}) {
+  const catalogue = parseCatalogue((await searchParams).c);
+  const meta = getCatalogue(catalogue);
+  const TOTAL = meta.objects.length;
 
-export default async function TopBinders() {
   const [rows, viewer] = await Promise.all([
-    getLeaderboard(),
+    getLeaderboard(catalogue),
     getCurrentUser(),
   ]);
 
@@ -25,9 +32,15 @@ export default async function TopBinders() {
     <main className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6">
         <header className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight">Top binders</h1>
+          <div className="flex items-baseline gap-3">
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Top binders
+            </h1>
+            <CatalogueTabs current={catalogue} basePath="/top" />
+          </div>
           <p className="mt-1 text-sm text-muted">
-            Ranked by how many of the {TOTAL} objects each binder covers.
+            Ranked by how many of the {TOTAL} {meta.label} objects each binder
+            covers.
           </p>
         </header>
 
@@ -101,7 +114,7 @@ export default async function TopBinders() {
                   {/* A username is needed to link anywhere; it is assigned at
                       sign-up, so this is belt and braces rather than expected. */}
                   {row.username ? (
-                    <Link href={`/u/${row.username}`} className={className}>
+                    <Link href={catalogue === "messier" ? `/u/${row.username}` : `/u/${row.username}?c=${catalogue}`} className={className}>
                       {inner}
                     </Link>
                   ) : (

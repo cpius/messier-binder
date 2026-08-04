@@ -44,7 +44,8 @@ export async function PATCH(
     .where(
       and(
         eq(images.userId, user.id),
-        eq(images.messierId, image.messierId),
+        eq(images.catalogue, image.catalogue),
+        eq(images.objectId, image.objectId),
         ne(images.id, id),
       ),
     );

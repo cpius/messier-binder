@@ -174,6 +174,152 @@ function Shape({ type, seed }: { type: ObjectType; seed: number }) {
       );
     }
 
+    case "star": {
+      // Bright disc with a corona of rays: unmistakable at 40px.
+      const rays = 12;
+      return (
+        <>
+          {Array.from({ length: rays }, (_, i) => {
+            const a = (i / rays) * Math.PI * 2;
+            return (
+              <line
+                key={i}
+                x1={(50 + Math.cos(a) * 26).toFixed(2)}
+                y1={(50 + Math.sin(a) * 26).toFixed(2)}
+                x2={(50 + Math.cos(a) * 38).toFixed(2)}
+                y2={(50 + Math.sin(a) * 38).toFixed(2)}
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                opacity="0.45"
+              />
+            );
+          })}
+          <circle cx="50" cy="50" r="22" fill="currentColor" opacity="0.85" />
+        </>
+      );
+    }
+
+    case "moon": {
+      // Gibbous rather than full: a plain disc would read as any planet, and
+      // the terminator is what makes it the Moon.
+      const craters = Array.from({ length: 6 }, () => ({
+        cx: 50 + (next() - 0.5) * 34,
+        cy: 50 + (next() - 0.5) * 34,
+        r: 2 + next() * 4,
+      }));
+      return (
+        <>
+          <defs>
+            <mask id={`moon-${seed}`}>
+              <rect width="100" height="100" fill="black" />
+              <circle cx="50" cy="50" r="30" fill="white" />
+              <ellipse cx="30" cy="50" rx="20" ry="30" fill="black" />
+            </mask>
+          </defs>
+          <circle cx="50" cy="50" r="30" fill="currentColor" opacity="0.12" />
+          <g mask={`url(#moon-${seed})`}>
+            <circle cx="50" cy="50" r="30" fill="currentColor" opacity="0.75" />
+            {craters.map((c, i) => (
+              <circle
+                key={i}
+                cx={c.cx.toFixed(2)}
+                cy={c.cy.toFixed(2)}
+                r={c.r.toFixed(2)}
+                fill="var(--background)"
+                opacity="0.35"
+              />
+            ))}
+          </g>
+        </>
+      );
+    }
+
+    case "rocky-planet": {
+      const marks = Array.from({ length: 4 }, () => ({
+        cx: 50 + (next() - 0.5) * 26,
+        cy: 50 + (next() - 0.5) * 26,
+        r: 2 + next() * 4,
+      }));
+      return (
+        <>
+          <circle cx="50" cy="50" r="24" fill="currentColor" opacity="0.7" />
+          {marks.map((m, i) => (
+            <circle
+              key={i}
+              cx={m.cx.toFixed(2)}
+              cy={m.cy.toFixed(2)}
+              r={m.r.toFixed(2)}
+              fill="var(--background)"
+              opacity="0.25"
+            />
+          ))}
+        </>
+      );
+    }
+
+    case "gas-giant": {
+      // Banding is the giveaway, so it is drawn rather than implied.
+      return (
+        <>
+          <circle cx="50" cy="50" r="30" fill="currentColor" opacity="0.6" />
+          <g opacity="0.35">
+            {[-18, -8, 2, 12, 22].map((dy, i) => {
+              const half = Math.sqrt(Math.max(0, 30 * 30 - dy * dy));
+              return (
+                <rect
+                  key={i}
+                  x={50 - half}
+                  y={50 + dy}
+                  width={half * 2}
+                  height={i === 2 ? 5 : 3}
+                  fill="var(--background)"
+                />
+              );
+            })}
+          </g>
+          <ellipse cx="62" cy="56" rx="6" ry="3.2" fill="var(--background)" opacity="0.5" />
+        </>
+      );
+    }
+
+    case "ringed-planet":
+      return (
+        <g transform="rotate(-18 50 50)">
+          <circle cx="50" cy="50" r="21" fill="currentColor" opacity="0.65" />
+          <ellipse
+            cx="50"
+            cy="50"
+            rx="38"
+            ry="10"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3.4"
+            opacity="0.55"
+          />
+          <ellipse
+            cx="50"
+            cy="50"
+            rx="30"
+            ry="7.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            opacity="0.4"
+          />
+        </g>
+      );
+
+    case "ice-giant":
+      // Smooth and featureless, which is exactly how they look.
+      return (
+        <>
+          <circle cx="50" cy="50" r="26" fill="currentColor" opacity="0.55" />
+          <circle cx="50" cy="50" r="26" fill="none" stroke="currentColor" strokeWidth="1.4" opacity="0.5" />
+          <ellipse cx="43" cy="43" rx="9" ry="6" fill="var(--background)" opacity="0.18" />
+        </>
+      );
+
     case "asterism": {
       // A handful of stars joined into a figure, the way one is recognised.
       const n = 5;

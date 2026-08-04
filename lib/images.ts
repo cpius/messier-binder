@@ -16,10 +16,25 @@ export function publicUrl(key: string): string {
   return `https://${PUBLIC_IMAGE_HOST}/${key}`;
 }
 
-export function originalKey(userId: string, messierId: number, id: string) {
-  return `u/${userId}/m${messierId}/${id}.jpg`;
+/**
+ * Keys include the catalogue, so solar object 5 and Messier 5 cannot land on
+ * the same path. Images uploaded before the Solar System existed keep their
+ * old "m27" style keys; the key is stored per row, so nothing needs moving.
+ */
+export function originalKey(
+  userId: string,
+  catalogue: string,
+  objectId: number,
+  id: string,
+) {
+  return `u/${userId}/${catalogue}/${objectId}/${id}.jpg`;
 }
 
-export function thumbKey(userId: string, messierId: number, id: string) {
-  return `u/${userId}/m${messierId}/${id}_thumb.webp`;
+export function thumbKey(
+  userId: string,
+  catalogue: string,
+  objectId: number,
+  id: string,
+) {
+  return `u/${userId}/${catalogue}/${objectId}/${id}_thumb.webp`;
 }

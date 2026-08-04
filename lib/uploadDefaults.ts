@@ -1,4 +1,5 @@
 import type { BinderCell } from "./queries";
+import { getCatalogue } from "./catalogue";
 import type { Image } from "./schema";
 
 /**
@@ -41,6 +42,9 @@ export interface UploadDefaults {
   suggestions: Partial<Record<CarriedField, string[]>>;
   /** The image the prefill came from, for showing where it originated. */
   source: Image | null;
+  /** That image's object as a label - "M27", "Saturn" - since the id alone
+   *  means nothing once there is more than one catalogue. */
+  sourceLabel: string | null;
 }
 
 function asText(v: unknown): string | null {
@@ -61,7 +65,7 @@ export function getUploadDefaults(cells: BinderCell[]): UploadDefaults {
     );
 
   if (all.length === 0) {
-    return { values: {}, suggestions: {}, source: null };
+    return { values: {}, suggestions: {}, source: null, sourceLabel: null };
   }
 
   const values: Partial<Record<CarriedField, string>> = {};
@@ -87,5 +91,10 @@ export function getUploadDefaults(cells: BinderCell[]): UploadDefaults {
     if (seen.size > 0) suggestions[field] = [...seen].slice(0, 15);
   }
 
-  return { values, suggestions, source: all[0] };
+  const source = all[0];
+  const sourceLabel =
+    getCatalogue(source.catalogue).objects.find((o) => o.id === source.objectId)
+      ?.slug ?? null;
+
+  return { values, suggestions, source, sourceLabel };
 }

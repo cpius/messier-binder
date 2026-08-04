@@ -76,6 +76,11 @@ export default function BinderFilters({
     Object.keys(OBJECT_TYPE_LABELS) as ObjectType[]
   ).filter((t) => (typeCounts[t] ?? 0) > 0);
 
+  // Planets wander along the ecliptic rather than sitting in a band of sky,
+  // so the Solar System catalogue has no bands and the group is dropped
+  // rather than shown as four dead chips.
+  const hasBands = SKY_BANDS.some(({ band }) => (bandCounts[band] ?? 0) > 0);
+
   return (
     <div className="flex shrink-0 items-center gap-2 overflow-x-auto px-3 py-1 sm:px-5">
       <button
@@ -118,17 +123,20 @@ export default function BinderFilters({
             />
           ))}
 
-          <span className="h-4 w-px shrink-0 bg-border" aria-hidden="true" />
-
-          {SKY_BANDS.map(({ band, label }) => (
-            <Chip
-              key={band}
-              label={label}
-              count={bandCounts[band] ?? 0}
-              active={bands.has(band)}
-              onClick={() => onToggleBand(band)}
-            />
-          ))}
+          {hasBands && (
+            <>
+              <span className="h-4 w-px shrink-0 bg-border" aria-hidden="true" />
+              {SKY_BANDS.map(({ band, label }) => (
+                <Chip
+                  key={band}
+                  label={label}
+                  count={bandCounts[band] ?? 0}
+                  active={bands.has(band)}
+                  onClick={() => onToggleBand(band)}
+                />
+              ))}
+            </>
+          )}
 
           {active && (
             <>

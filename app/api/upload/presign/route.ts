@@ -7,6 +7,7 @@ import { requireDb } from "@/lib/db";
 import { images } from "@/lib/schema";
 import { presignUpload } from "@/lib/storage";
 import { originalKey } from "@/lib/images";
+import { isValidObjectId, parseCatalogue } from "@/lib/catalogue";
 import {
   ACCEPTED_TYPES,
   MAX_UPLOAD_BYTES,
@@ -17,7 +18,8 @@ import {
 } from "@/lib/limits";
 
 const Body = z.object({
-  messierId: z.number().int().min(1).max(110),
+  catalogue: z.enum(["messier", "solar"]).default("messier"),
+  objectId: z.number().int().positive(),
   contentType: z
     .string()
     .refine((t) => (ACCEPTED_TYPES as readonly string[]).includes(t), {
@@ -52,7 +54,17 @@ export async function POST(req: Request) {
     );
   }
 
-  const { messierId, contentType, byteSize } = parsed.data;
+  const { contentType, byteSize } = parsed.data;
+  const catalogue = parseCatalogue(parsed.data.catalogue);
+  const objectId = parsed.data.objectId;
+
+  // Range depends on the catalogue, so it cannot be a static zod bound.
+  if (!isValidObjectId(catalogue, objectId)) {
+    return NextResponse.json(
+      { error: `No object ${objectId} in the ${catalogue} catalogue.` },
+      { status: 400 },
+    );
+  }
   const db = requireDb();
 
   const [usage] = await db
@@ -80,12 +92,18 @@ export async function POST(req: Request) {
   const [perObject] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(images)
-    .where(and(eq(images.userId, user.id), eq(images.messierId, messierId)));
+    .where(
+      and(
+        eq(images.userId, user.id),
+        eq(images.catalogue, catalogue),
+        eq(images.objectId, objectId),
+      ),
+    );
 
   if ((perObject?.n ?? 0) >= MAX_IMAGES_PER_OBJECT) {
     return NextResponse.json(
       {
-        error: `You already have ${MAX_IMAGES_PER_OBJECT} images of M${messierId}, which is the limit for one object.`,
+        error: `You already have ${MAX_IMAGES_PER_OBJECT} images of that object, which is the limit.`,
       },
       { status: 429 },
     );
@@ -107,7 +125,7 @@ export async function POST(req: Request) {
   }
 
   const imageId = randomUUID();
-  const key = originalKey(user.id, messierId, imageId);
+  const key = originalKey(user.id, catalogue, objectId, imageId);
 
   try {
     const uploadUrl = await presignUpload(key, contentType, byteSize);

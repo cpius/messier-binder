@@ -4,13 +4,10 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BinderCell } from "@/lib/queries";
 import type { Image } from "@/lib/schema";
-import { OBJECT_TYPE_LABELS, formatDistance } from "@/lib/messier";
 import { publicUrl } from "@/lib/images";
 import UploadDialog from "./UploadDialog";
 import ObjectPlaceholder from "./ObjectPlaceholder";
 import type { UploadDefaults } from "@/lib/uploadDefaults";
-import { getObservingInfo } from "@/lib/observing";
-import { getAge, formatAge, ageBasis } from "@/lib/ages";
 import ImageViewer from "./ImageViewer";
 import LikeButton from "./LikeButton";
 
@@ -20,6 +17,8 @@ interface Props {
   canEdit?: boolean;
   /** Setup carried over from previous uploads. */
   uploadDefaults: UploadDefaults;
+  /** Size of the catalogue, for the "7 / 9" counter. */
+  total: number;
   /** Liking needs an account; signed out the control links through sign-in. */
   isSignedIn: boolean;
   onClose: () => void;
@@ -55,6 +54,7 @@ export default function ObjectModal({
   cell,
   canEdit = false,
   uploadDefaults,
+  total,
   isSignedIn,
   onClose,
   onPrev,
@@ -70,9 +70,6 @@ export default function ObjectModal({
   const [pending, setPending] = useState(false);
 
   const active = all.find((i) => i.id === activeId) ?? cell.selected ?? null;
-  const observing = getObservingInfo(object);
-  const age = getAge(object);
-  const basis = ageBasis(object.type);
 
   async function selectActive() {
     if (!active || active.isSelected) return;
@@ -152,7 +149,7 @@ export default function ObjectModal({
               )}
             </h2>
             <p className="mt-0.5 text-sm text-muted">
-              {OBJECT_TYPE_LABELS[object.type]} in {object.constellation}
+              {object.subtitle}
             </p>
           </div>
           <button
@@ -190,18 +187,16 @@ export default function ObjectModal({
                   <p className="text-sm text-muted-dim">
                     No image of {object.slug} yet.
                   </p>
-                  {observing && (
+                  {object.emptyNote && (
                     <div className="max-w-xs px-4 text-center">
                       <p className="text-sm text-foreground/80">
-                        Best in{" "}
-                        <span className="text-accent">{observing.north}</span>{" "}
-                        ({observing.northMonths}) from the northern hemisphere,{" "}
-                        <span className="text-accent">{observing.south}</span> (
-                        {observing.southMonths}) from the southern.
+                        {object.emptyNote.headline}
                       </p>
-                      <p className="mt-1.5 text-xs text-muted-dim">
-                        {observing.bandNote}
-                      </p>
+                      {object.emptyNote.detail && (
+                        <p className="mt-1.5 text-xs text-muted-dim">
+                          {object.emptyNote.detail}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -245,36 +240,27 @@ export default function ObjectModal({
 
           <div>
             <dl>
-              <Detail
-                label="Type"
-                value={OBJECT_TYPE_LABELS[object.type]}
-              />
-              <Detail label="Constellation" value={object.constellation} />
-              <Detail label="Magnitude" value={object.magnitude.toFixed(1)} />
-              <Detail
-                label="Distance"
-                value={formatDistance(object.distanceKly)}
-              />
-              <Detail
-                label="Age"
-                value={
-                  age ? (
-                    <>
-                      {formatAge(age.years)}
-                      {basis && (
+              {/* Rows come from the catalogue: magnitude and constellation
+                  mean nothing for Jupiter, orbital period nothing for a
+                  globular cluster. */}
+              {object.details.map((d) => (
+                <Detail
+                  key={d.label}
+                  label={d.label}
+                  value={
+                    d.note ? (
+                      <>
+                        {d.value}
                         <span className="block text-xs text-muted-dim">
-                          {basis}
+                          {d.note}
                         </span>
-                      )}
-                    </>
-                  ) : null
-                }
-              />
-              <Detail
-                label="Best seen"
-                value={observing ? observing.summary : null}
-              />
-              <Detail label="Sky" value={observing ? observing.bandLabel : null} />
+                      </>
+                    ) : (
+                      d.value
+                    )
+                  }
+                />
+              ))}
             </dl>
 
             {active ? (
@@ -325,7 +311,8 @@ export default function ObjectModal({
                      what happened to a like applied on return from sign-in. */
                   key={`${active.id}:${active.likeCount}:${active.likedByViewer}`}
                   imageId={active.id}
-                  messierId={object.id}
+                  objectId={object.id}
+                  catalogue={object.catalogue}
                   likeCount={active.likeCount}
                   liked={active.likedByViewer}
                   isSignedIn={isSignedIn}
@@ -385,7 +372,7 @@ export default function ObjectModal({
             ← Previous
           </button>
           <span className="font-mono text-xs text-muted-dim">
-            {object.id} / 110
+            {object.id} / {total}
           </span>
           <button
             onClick={onNext}

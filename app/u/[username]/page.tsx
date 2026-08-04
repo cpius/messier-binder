@@ -5,6 +5,8 @@ import BinderGrid from "@/components/BinderGrid";
 import BinderHeader from "@/components/BinderHeader";
 import { getBinder, getUserByUsername } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/auth";
+import CatalogueTabs from "@/components/CatalogueTabs";
+import { parseCatalogue } from "@/lib/catalogue";
 
 export const dynamic = "force-dynamic";
 
@@ -24,15 +26,18 @@ export async function generateMetadata({
 
 export default async function UserBinder({
   params,
+  searchParams,
 }: {
   params: Promise<{ username: string }>;
+  searchParams: Promise<{ c?: string }>;
 }) {
   const { username } = await params;
+  const catalogue = parseCatalogue((await searchParams).c);
   const owner = await getUserByUsername(username);
   if (!owner) notFound();
 
   const viewer = await getCurrentUser();
-  const cells = await getBinder(owner.id, viewer?.id ?? null);
+  const cells = await getBinder(owner.id, viewer?.id ?? null, catalogue);
   const isOwner = viewer?.id === owner.id;
 
   /**
@@ -60,6 +65,12 @@ export default async function UserBinder({
         }
         cells={cells}
         action={invite}
+        tabs={
+          <CatalogueTabs
+            current={catalogue}
+            basePath={`/u/${owner.username}`}
+          />
+        }
       />
       <BinderGrid
         cells={cells}

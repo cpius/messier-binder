@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type { AdapterAccountType } from "next-auth/adapters";
+import type { CatalogueId } from "./catalogue";
 
 /**
  * Users.
@@ -106,7 +107,10 @@ export const images = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    messierId: integer("messier_id").notNull(),
+    /** Which catalogue the object belongs to; solar 5 is not Messier 5. */
+    catalogue: text("catalogue").$type<CatalogueId>().notNull().default("messier"),
+    /** Position within that catalogue. */
+    objectId: integer("object_id").notNull(),
 
     // Storage - keys into the R2 bucket, not full URLs, so the public
     // hostname can change without a data migration.
@@ -142,15 +146,17 @@ export const images = pgTable(
       .defaultNow(),
   },
   (t) => [
-    index("images_user_messier_idx").on(t.userId, t.messierId),
+    index("images_user_object_idx").on(t.userId, t.catalogue, t.objectId),
     // At most one selected image per user per object. A partial unique index
     // lets the rest of the rows stay unconstrained.
     uniqueIndex("images_one_selected_per_object")
-      .on(t.userId, t.messierId)
+      .on(t.userId, t.catalogue, t.objectId)
       .where(sql`${t.isSelected}`),
+    // The valid range depends on which catalogue the row belongs to.
     check(
-      "images_messier_id_range",
-      sql`${t.messierId} >= 1 AND ${t.messierId} <= 110`,
+      "images_object_id_range",
+      sql`(${t.catalogue} = 'messier' AND ${t.objectId} >= 1 AND ${t.objectId} <= 110)
+          OR (${t.catalogue} = 'solar' AND ${t.objectId} >= 1 AND ${t.objectId} <= 9)`,
     ),
   ],
 );
