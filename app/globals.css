@@ -15,6 +15,8 @@
   --muted: #8b90a0;
   --muted-dim: #5c6172;
   --accent: #7aa2f7;
+  /* Call-to-action green, only used to invite someone to start a binder. */
+  --success: #10b981;
 }
 
 @theme inline {
@@ -27,6 +29,7 @@
   --color-muted: var(--muted);
   --color-muted-dim: var(--muted-dim);
   --color-accent: var(--accent);
+  --color-success: var(--success);
   --font-sans: var(--font-sans-stack);
   --font-mono: var(--font-geist-mono);
 }

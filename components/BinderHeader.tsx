@@ -10,10 +10,13 @@ export default function BinderHeader({
   title,
   subtitle,
   cells,
+  action,
 }: {
   title: string;
   subtitle: React.ReactNode;
   cells: BinderCell[];
+  /** Optional control on the right, e.g. the invite on someone else's binder. */
+  action?: React.ReactNode;
 }) {
   const completed = countCompleted(cells);
   const total = cells.length;
@@ -27,7 +30,9 @@ export default function BinderHeader({
         <p className="hidden text-sm text-muted md:block">{subtitle}</p>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-3">
+        {action}
+
         <div
           className="h-1 w-24 overflow-hidden rounded-full bg-surface-raised sm:w-36"
           role="progressbar"

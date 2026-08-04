@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import BinderGrid from "@/components/BinderGrid";
@@ -34,6 +35,20 @@ export default async function UserBinder({
   const cells = await getBinder(owner.id);
   const isOwner = viewer?.id === owner.id;
 
+  /**
+   * The invite only makes sense to someone who has not got a binder already.
+   * A signed-in visitor gets the same green button pointing at their own,
+   * since telling them to create one they already have would be nonsense.
+   */
+  const invite = isOwner ? null : (
+    <Link
+      href={viewer ? "/" : "/signin"}
+      className="rounded-md bg-success px-3 py-1.5 text-sm font-medium whitespace-nowrap text-background transition hover:brightness-110"
+    >
+      {viewer ? "Your binder" : "Create your own binder"}
+    </Link>
+  );
+
   return (
     <main className="flex w-full min-h-0 flex-1 flex-col">
       <BinderHeader
@@ -44,6 +59,7 @@ export default async function UserBinder({
           owner.bio ?? "A binder of the Messier catalogue, 110 objects deep."
         }
         cells={cells}
+        action={invite}
       />
       <BinderGrid cells={cells} canEdit={isOwner} />
     </main>
