@@ -37,6 +37,16 @@ export const users = pgTable(
 
     username: text("username"),
     bio: text("bio"),
+
+    /**
+     * AI access. The key itself is never stored: it is derived from the user
+     * id and this version (see lib/aiKey.ts), so it can be shown again at any
+     * time. Rotating bumps the version, which invalidates every earlier key.
+     */
+    aiKeyVersion: integer("ai_key_version").notNull().default(1),
+    /** Set once and never cleared: disabling AI access is permanent. */
+    aiDisabledAt: timestamp("ai_disabled_at", { withTimezone: true }),
+
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

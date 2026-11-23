@@ -70,6 +70,8 @@ export default async function TopBinders({
                     <img
                       src={row.avatar}
                       alt=""
+                      // Google's avatar host refuses requests that carry a referrer.
+                      referrerPolicy="no-referrer"
                       className="h-8 w-8 shrink-0 rounded-full border border-border"
                     />
                   ) : (

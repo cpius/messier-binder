@@ -32,14 +32,27 @@ export default async function Header() {
                 @{user.username}
               </Link>
             )}
-            {user.image && (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={user.image}
-                alt=""
-                className="h-7 w-7 rounded-full border border-border"
-              />
-            )}
+            {/* The profile holds the AI key. The avatar is the way in when
+                there is one, the word otherwise. */}
+            <Link
+              href="/profile"
+              aria-label="Profile and AI key"
+              title="Profile and AI key"
+              className="text-sm text-muted transition hover:text-foreground"
+            >
+              {user.image ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={user.image}
+                  alt=""
+                  // Google's avatar host refuses requests that carry a referrer.
+                  referrerPolicy="no-referrer"
+                  className="h-7 w-7 rounded-full border border-border transition hover:border-border-bright"
+                />
+              ) : (
+                "Profile"
+              )}
+            </Link>
             <form
               action={async () => {
                 "use server";
